@@ -39,6 +39,8 @@ class Application:
     application_id: str
     raw: dict[str, Any]
     data_issues: list[str] = field(default_factory=list)
+    # IDs of this person's earlier submissions that this one replaces (filled by dedupe).
+    supersedes: list[str] = field(default_factory=list)
 
     @property
     def applicant(self) -> dict[str, Any]:

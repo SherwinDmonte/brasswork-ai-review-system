@@ -55,3 +55,19 @@ def test_empty_input_writes_header_only(tmp_path: Path) -> None:
     out = tmp_path / "out"
     assert main(["--input", str(tmp_path), "--output", str(out), "--offline"]) == 0
     assert read_csv(out / "rejected.csv") == []
+
+
+def test_superseded_and_duplicates_on_provided_data(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    assert main(["--input", str(DATA_DIR), "--output", str(out), "--offline"]) == 0
+
+    with (out / "superseded.csv").open(encoding="utf-8") as handle:
+        assert handle.readline().strip() == "application_id,replaced_by"
+    assert read_csv(out / "superseded.csv") == [
+        {"application_id": "APP-76366", "replaced_by": "APP-24485"}
+    ]
+
+    rejected = {int(r["line_number"]): r for r in read_csv(out / "rejected.csv")}
+    assert rejected[70]["application_id"] == "APP-41327"
+    assert "duplicate application_id" in rejected[70]["reason"]
+    assert sorted(rejected) == [38, 70, 116, 156]

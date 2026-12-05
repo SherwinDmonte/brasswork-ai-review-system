@@ -71,7 +71,10 @@ def main(argv: list[str] | None = None) -> int:
 
     for warning in summary.warnings:
         print(f"warning: {warning}", file=sys.stderr)
-    print(f"Read {summary.total_lines} lines: {summary.accepted} usable, {summary.rejected} rejected.")
+    print(
+        f"Read {summary.total_lines} lines: {summary.current} current applications, "
+        f"{summary.rejected} rejected, {summary.superseded} superseded."
+    )
     for path in summary.files_written:
         print(f"  wrote {path}")
     return 0

@@ -21,3 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `areas.json` loader with clear errors for an unusable file and warnings for bad entries.
 - Normalisation helpers for names, emails (incl. zero-width characters) and phone numbers.
 - `--as-of` option to override the reference date from `areas.json`.
+- Duplicate `application_id` lines are rejected with a reference to the first line (exact copy or
+  different content).
+- Repeat applicants are grouped by name + date of birth, name + email or name + phone (normalised);
+  the latest `submitted_at` is kept and earlier submissions go to `superseded.csv`. A shared family
+  email alone does not merge two people.

@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Review app landing page at `/`: progress ring, summary counts that link to filtered lists, the
+  reviewer's queue, requests per work area, how the system works and which model drafted.
+- Review app redesign: dark and light themes (remembered), icons, animated counts, bars and
+  reveals (off when the system asks for reduced motion), toasts, quick-filter chips, clickable
+  rows, rule results grouped by area, a decision history timeline, a "Next undecided" link, and
+  keyboard shortcuts (`/` search, `1`–`3` choose a decision, `n` next undecided). Still no inline
+  scripts or styles, so the strict Content-Security-Policy is unchanged.
+- README: badges, contents, Mermaid architecture diagrams, screenshot gallery
+  (`docs/screenshots/`) and a slot for the demo recording link.
 - Whole-pipeline fuzz tests: 400 corrupted lines through every stage and the review app, and 65
   damaged `areas.json` files (each loads or is refused with a message).
 - Local model (bonus): evaluated `qwen2.5:3b-instruct` (Q4_K_M) through Ollama next to
@@ -64,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   Every test now starts with `LLM_*` variables removed and `.env` loading disabled.
 
 ### Changed
+- The application list moved from `/` to `/applications`; `/` is now the overview.
 - Running without `--offline` now requires the `LLM_*` settings and exits with code 2 if they are
   missing, instead of drafting offline with a warning.
 

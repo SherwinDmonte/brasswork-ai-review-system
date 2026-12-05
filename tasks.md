@@ -374,6 +374,17 @@ Branch: `chore/hardening`
 | 10.4 | Requirement audit | Walk §7 matrix; verify each item against actual outputs | Nothing missed | 10.3 | `[COMPLETED]` |
 | 10.5 | Secret scan | Grep history for keys; confirm `.env` ignored | W4 verified | 10.1 | `[COMPLETED]` |
 
+### Phase 10b — UI refresh, README and cleanup (added)
+
+Branch: `feature/ui-refresh`
+
+| # | Task | Details | Expected outcome | Depends on | Status |
+|---|---|---|---|---|---|
+| 10.6 | Landing page (added) | Overview at `/` (progress, counts linking to filtered lists, queue, requests per area, how it works, model used); list moved to `/applications` | Staff see the state of the review at a glance | 8.x | `[COMPLETED]` |
+| 10.7 | Modern review UI (added) | Dark/light theme, animated background, count-ups, progress ring, bars, reveal on scroll, toasts, quick filters, clickable rows, "next undecided", shortcuts `/` `1` `2` `3` `n`; reduced-motion respected; strict CSP kept (no inline scripts or styles); responsive | Pleasant, faster review; same rules and safety | 10.6 | `[COMPLETED]` |
+| 10.8 | Interactive README (added) | Badges, contents, Mermaid architecture/sequence/evaluation diagrams, screenshot gallery (`docs/screenshots/`), collapsible details, recording-link slot | README ready for screenshots and the recording link | 10.7 | `[COMPLETED]` |
+| 10.9 | Cleanup (added) | Remove local test leftovers (`output/decisions.csv` export); every tracked file checked as needed | Clean repository | 10.8 | `[COMPLETED]` |
+
 ### Phase 11 — Documentation
 
 Branch: `docs/final-docs`

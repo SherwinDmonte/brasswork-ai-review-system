@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+{% for problem in data.problems %}<p class="notice warn">{{ problem }}</p>{% endfor %}
+
+<section class="hero">
+  <div class="reveal">
+    <h1>The model drafts.<br><span class="gradient-text">A person decides.</span></h1>
+    <p class="lead">Every application has been read, checked against the makerspace rules in code, and given a
+      short AI-written note. Nothing here approves or rejects anyone: you read the draft, then record your own decision.</p>
+    {% if data.ready %}
+    <div class="cta">
+      <a class="btn primary" href="{{ url_for('index', decision='undecided') }}"><svg class="icon"><use href="#i-right"/></svg>Start reviewing</a>
+      <a class="btn" href="{{ url_for('index', review='yes') }}"><svg class="icon"><use href="#i-flag"/></svg>{{ stats.flagged }} to read closely</a>
+      <a class="btn ghost" href="{{ url_for('index') }}"><svg class="icon"><use href="#i-list"/></svg>All applications</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="hero-art reveal" aria-label="{{ stats.decided }} of {{ stats.total }} applications decided">
+    <div class="orbit" aria-hidden="true"></div>
+    <div class="ring-glow" aria-hidden="true"></div>
+    <div class="ring" data-percent="{{ stats.percent }}" aria-hidden="true"></div>
+    <div class="ring-center">
+      <div><strong>{{ stats.percent }}</strong><span class="muted">% reviewed</span>
+        <div class="small muted">{{ stats.decided }} of {{ stats.total }} decided</div></div>
+    </div>
+  </div>
+</section>
+
+{% if not data.ready %}
+  <div class="card notice warn">
+    <p><strong>No pipeline output to review yet</strong> in <code>{{ output_dir }}</code>.</p>
+    <p>Run the pipeline first, then reload this page:</p>
+    <pre>python -m brasswork --input data --output {{ output_dir }} --offline</pre>
+  </div>
+{% else %}
+
+<section class="stats" aria-label="Summary">
+  <a class="card stat reveal" href="{{ url_for('index') }}">
+    <div class="label"><svg class="icon"><use href="#i-layers"/></svg>Current applications</div>
+    <div class="value" data-count="{{ stats.total }}">{{ stats.total }}</div>
+    <div class="hint">{{ stats.rejected }} lines rejected · {{ stats.superseded }} superseded</div>
+  </a>
+  <a class="card stat a-violet reveal" href="{{ url_for('index', review='yes') }}">
+    <div class="label"><svg class="icon"><use href="#i-flag"/></svg>Flagged to read closely</div>
+    <div class="value" data-count="{{ stats.flagged }}">{{ stats.flagged }}</div>
+    <div class="hint">the draft asks a person to read the original</div>
+  </a>
+  <a class="card stat a-fail reveal" href="{{ url_for('index', checks='fail') }}">
+    <div class="label"><svg class="icon"><use href="#i-alert"/></svg>With a failing rule check</div>
+    <div class="value" data-count="{{ stats.failing }}">{{ stats.failing }}</div>
+    <div class="hint">{{ stats.unclear }} more with an unclear check</div>
+  </a>
+  <a class="card stat a-teal reveal" href="{{ url_for('index', decision='undecided') }}">
+    <div class="label"><svg class="icon"><use href="#i-clock"/></svg>Waiting for a decision</div>
+    <div class="value" data-count="{{ stats.undecided }}">{{ stats.undecided }}</div>
+    <div class="hint">{{ stats.decided }} decided so far</div>
+  </a>
+</section>
+
+<div class="split">
+  <section class="card reveal">
+    <div class="card-head"><h2><svg class="icon"><use href="#i-list"/></svg>Your queue</h2></div>
+    <div class="queue">
+      <a href="{{ url_for('index', decision='undecided') }}"><span>Undecided</span><strong data-count="{{ stats.undecided }}">{{ stats.undecided }}</strong></a>
+      <a href="{{ url_for('index', decision='undecided', review='yes') }}"><span>Flagged &amp; undecided</span><strong>→</strong></a>
+      <a href="{{ url_for('index', checks='unclear') }}"><span>Unclear rule check</span><strong data-count="{{ stats.unclear }}">{{ stats.unclear }}</strong></a>
+      {% for key, label in DECISIONS.items() %}
+      <a href="{{ url_for('index', decision=key) }}"><span class="decision {{ key }}">{{ label }}</span><strong data-count="{{ stats.by_decision[key] }}">{{ stats.by_decision[key] }}</strong></a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card reveal">
+    <div class="card-head"><h2><svg class="icon"><use href="#i-layers"/></svg>Requests per work area</h2></div>
+    <div class="bars">
+      {% for area, count in stats.areas %}
+      <a class="bar-row" href="{{ url_for('index', area=area) }}">
+        <span>{{ area }}</span>
+        <span class="bar"><span class="bar-fill" data-value="{{ count }}" data-max="{{ stats.area_max }}"></span></span>
+        <span class="n">{{ count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<div class="section-title reveal"><h2>How it works</h2><span class="muted small">Each step's output is kept apart from the next</span></div>
+<section class="steps">
+  <article class="card step reveal">
+    <div class="num">1</div>
+    <h3>Read and validate</h3>
+    <p>Lines that can't be used go to <code>rejected.csv</code>; earlier submissions from the same person to <code>superseded.csv</code>.</p>
+  </article>
+  <article class="card step reveal">
+    <div class="num">2</div>
+    <h3>Rule checks in code</h3>
+    <p>Area open, age, induction and availability are checked by code, never by a model: pass, fail or unclear.</p>
+  </article>
+  <article class="card step ai reveal">
+    <div class="num"><svg class="icon"><use href="#i-spark"/></svg></div>
+    <h3>AI draft, labelled</h3>
+    <p>Tags, summary, exact quotes and questions. The model only sees the free text and rule outcomes, never names or contacts.</p>
+  </article>
+  <article class="card step you reveal">
+    <div class="num"><svg class="icon"><use href="#i-user"/></svg></div>
+    <h3>You decide</h3>
+    <p>Book an induction, ask for more information, or decline with a reason. Every change is kept as history.</p>
+  </article>
+</section>
+
+<section class="card reveal">
+  <div class="card-head"><h2><svg class="icon"><use href="#i-spark"/></svg>Who wrote the drafts</h2>
+    <a class="small" href="{{ url_for('other') }}">Rejected &amp; superseded lines →</a></div>
+  <dl class="kv">
+    {% for model, count in stats.models.items() %}<dt>Model</dt><dd>{{ model }} <span class="muted">({{ count }} drafts)</span></dd>{% endfor %}
+    {% for source, count in stats.drafted_by.items() %}<dt>Drafted by</dt><dd>{{ source }} <span class="muted">({{ count }})</span></dd>{% endfor %}
+    <dt>Reading from</dt><dd><code>{{ output_dir }}</code></dd>
+  </dl>
+</section>
+{% endif %}
+{% endblock %}

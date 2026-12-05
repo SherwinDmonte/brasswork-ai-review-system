@@ -1,29 +1,43 @@
 {% extends "base.html" %}
 {% block title %}Rejected and superseded{% endblock %}
 {% block content %}
-<h1>Rejected and superseded lines</h1>
-<p class="muted">For information. These are not reviewed here: rejected lines could not be used, and superseded
-  applications were replaced by a later submission from the same person.</p>
+<div class="page-head reveal">
+  <div>
+    <h1>Rejected and superseded lines</h1>
+    <p class="muted">For information. These are not reviewed here: rejected lines could not be used, and superseded
+      applications were replaced by a later submission from the same person.</p>
+  </div>
+</div>
 
-<h2>Rejected ({{ data.rejected|length }})</h2>
-<table class="list">
-  <thead><tr><th>Line</th><th>Application ID</th><th>Reason</th></tr></thead>
-  <tbody>
-  {% for row in data.rejected %}
-    <tr><td>{{ row.get('line_number', '') }}</td><td>{{ row.get('application_id', '') }}</td><td>{{ row.get('reason', '') }}</td></tr>
-  {% else %}<tr><td colspan="3">None.</td></tr>{% endfor %}
-  </tbody>
-</table>
+<div class="split">
+<section class="card reveal">
+  <div class="card-head"><h2><svg class="icon"><use href="#i-x"/></svg>Rejected ({{ data.rejected|length }})</h2></div>
+  <div class="table-wrap">
+  <table class="list">
+    <thead><tr><th>Line</th><th>Application ID</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for row in data.rejected %}
+      <tr><td><span class="pill">{{ row.get('line_number', '') }}</span></td><td>{{ row.get('application_id', '') or '—' }}</td><td class="small text">{{ row.get('reason', '') }}</td></tr>
+    {% else %}<tr><td colspan="3" class="empty">None.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
-<h2>Superseded ({{ data.superseded|length }})</h2>
-<table class="list">
-  <thead><tr><th>Application ID</th><th>Replaced by</th></tr></thead>
-  <tbody>
-  {% for row in data.superseded %}
-    {% set newer = row.get('replaced_by', '') %}
-    <tr><td>{{ row.get('application_id', '') }}</td>
-      <td>{% if data.get(newer) %}<a href="{{ url_for('detail', application_id=newer) }}">{{ newer }}</a>{% else %}{{ newer }}{% endif %}</td></tr>
-  {% else %}<tr><td colspan="2">None.</td></tr>{% endfor %}
-  </tbody>
-</table>
+<section class="card reveal">
+  <div class="card-head"><h2><svg class="icon"><use href="#i-layers"/></svg>Superseded ({{ data.superseded|length }})</h2></div>
+  <div class="table-wrap">
+  <table class="list">
+    <thead><tr><th>Earlier application</th><th>Replaced by</th></tr></thead>
+    <tbody>
+    {% for row in data.superseded %}
+      {% set newer = row.get('replaced_by', '') %}
+      <tr><td>{{ row.get('application_id', '') }}</td>
+        <td>{% if data.get(newer) %}<a href="{{ url_for('detail', application_id=newer) }}">{{ newer }} →</a>{% else %}{{ newer }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="2" class="empty">None.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+</div>
 {% endblock %}

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<h1>{{ title }}</h1>
-<p>{{ message }}</p>
-<p><a href="{{ url_for('index') }}">Back to the list</a></p>
+<section class="card reveal empty">
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <p><a class="btn" href="{{ url_for('index') }}"><svg class="icon"><use href="#i-left"/></svg>Back to the list</a></p>
+</section>
 {% endblock %}

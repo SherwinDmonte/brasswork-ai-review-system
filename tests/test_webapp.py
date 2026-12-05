@@ -242,3 +242,32 @@ def test_command_line_defaults():
     assert args.host == "127.0.0.1"
     assert args.output == Path("output")
     assert build_parser().parse_args(["--output", "x", "--port", "5050"]).port == 5050
+
+
+def test_unusual_application_id_can_be_opened_and_decided(tmp_path) -> None:
+    """IDs come from the input file; one with '/' or markup must still work (and be escaped)."""
+    data = tmp_path / "data"
+    data.mkdir()
+    lines = (PROJECT_ROOT / "data" / "applications.jsonl").read_text(encoding="utf-8").splitlines()
+    record = json.loads(lines[0])
+    record["application_id"] = "APP/1 <b>x</b>"
+    (data / "applications.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
+    (data / "areas.json").write_bytes((PROJECT_ROOT / "data" / "areas.json").read_bytes())
+    out = tmp_path / "out"
+    run_pipeline(data, out, offline=True)
+
+    app = create_app(out, tmp_path / "d.db", secret_key="test")
+    client = app.test_client()
+    html = client.get("/").get_data(as_text=True)
+    link = re.search(r'href="(/applications/[^"]+)"', html).group(1)
+    page = client.get(link)
+    assert page.status_code == 200
+    text = page.get_data(as_text=True)
+    assert "<b>x</b>" not in text and "&lt;b&gt;x&lt;/b&gt;" in text
+    assert "application_id has unusual characters" in text
+    token = re.search(r'name="csrf_token" value="([^"]+)"', text).group(1)
+    action = re.search(r'action="([^"]+/decisions)"', text).group(1)
+    response = client.post(action, data={"decision": "ask_more_info", "reason": "check ID",
+                                         "reviewer": "Asha", "csrf_token": token}, follow_redirects=True)
+    assert response.status_code == 200 and "Recorded: Ask for more information." in response.get_data(as_text=True)
+    assert app.extensions["decision_store"].history("APP/1 <b>x</b>")[0].decision == "ask_more_info"

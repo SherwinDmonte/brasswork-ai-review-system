@@ -29,6 +29,7 @@ from brasswork.normalize import clean_text, is_plausible_phone, is_valid_email
 
 _ID_IN_BROKEN_LINE = re.compile(r'"application_id"\s*:\s*"([^"\\]{1,100})"')
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_PLAIN_ID = re.compile(r"^[A-Za-z0-9._-]+$")
 # HTML/script markup in a name or contact field: never part of a real name, so worth a person's look.
 _MARKUP = re.compile(r"<\s*/?\s*[a-z!]|javascript\s*:|\bon[a-z]+\s*=", re.IGNORECASE)
 
@@ -151,6 +152,10 @@ def _check_window(window: object, index: int) -> str | None:
 def _soft_issues(record: dict[str, Any]) -> list[str]:
     issues: list[str] = []
     applicant = record.get("applicant") if isinstance(record.get("applicant"), dict) else {}
+
+    app_id = record.get("application_id")
+    if isinstance(app_id, str) and not _PLAIN_ID.match(app_id):
+        issues.append("application_id has unusual characters (expected letters, digits, - _ .)")
 
     email = applicant.get("email")
     if clean_text(email) and not is_valid_email(email):

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from brasswork import config
 from brasswork.areas import AreasConfig, AreasError, load_areas
+from brasswork.dedupe import dedupe
 from brasswork.io_utils import write_csv
 from brasswork.loader import LoadResult, load_applications
 
@@ -23,8 +24,9 @@ class InputError(Exception):
 @dataclass
 class PipelineSummary:
     total_lines: int = 0
-    accepted: int = 0
     rejected: int = 0
+    superseded: int = 0
+    current: int = 0
     warnings: list[str] = field(default_factory=list)
     files_written: list[Path] = field(default_factory=list)
 
@@ -52,16 +54,25 @@ def run_pipeline(
     except OSError as exc:
         raise InputError(f"cannot read {applications_path}: {exc}") from None
 
+    deduped = dedupe(loaded.applications, areas.slot_timezone)
+    rejections = sorted(loaded.rejections + deduped.duplicates, key=lambda r: r.line_number)
+
     summary = PipelineSummary(
         total_lines=loaded.total_lines,
-        accepted=len(loaded.applications),
-        rejected=len(loaded.rejections),
+        rejected=len(rejections),
+        superseded=len(deduped.superseded),
+        current=len(deduped.current),
         warnings=list(areas.warnings),
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
+
     rejected_path = output_dir / config.REJECTED_FILE
-    write_csv(rejected_path, config.REJECTED_COLUMNS, (r.as_row() for r in loaded.rejections))
+    write_csv(rejected_path, config.REJECTED_COLUMNS, (r.as_row() for r in rejections))
     summary.files_written.append(rejected_path)
+
+    superseded_path = output_dir / config.SUPERSEDED_FILE
+    write_csv(superseded_path, config.SUPERSEDED_COLUMNS, deduped.superseded_rows())
+    summary.files_written.append(superseded_path)
 
     return summary

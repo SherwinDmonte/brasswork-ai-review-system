@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- `scripts/evaluate.py`: evaluates drafting on `data/labelled_sample.jsonl` over several runs and
+  writes `output/eval.md` (tag and `needs_review` agreement, wrong cases, run-to-run variation, time
+  per draft). Raw records are kept in `output/eval_results/<label>.json` so several
+  configurations are compared in one report.
 - Language-model drafting through any OpenAI-compatible chat completions API, configured with
   `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (optionally from a local `.env`). Standard-library HTTP
   client with timeouts, retries, `Retry-After` handling, optional pacing, and a fallback for
@@ -21,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `run_log.json` with counts, fallbacks, guardrail changes and draft timings.
 
 ### Fixed
+- Test isolation now switches off python-dotenv itself, not only the CLI's import of the `.env`
+  loader, so the evaluation script (and any later caller) cannot read a real `.env` in tests.
 - `.env` is read only from the current folder. python-dotenv's default upward search from the code's
   location picked up the project `.env` during tests, slowing a fake-server test to ~25 minutes via
   the real `LLM_REQUESTS_PER_MINUTE` and putting a real-API run within reach of the test suite.

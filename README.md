@@ -121,10 +121,35 @@ How model drafting behaves:
 | `rule_checks.csv` | `application_id, area_id, check, result, detail` — for every requested area, one row each for `area_open`, `age`, `induction`, `availability` (closed or unknown areas: `area_open` only). `result` is `pass`, `fail` or `unclear`; for `induction`, `pass` means a valid induction is already on record |
 | `drafts.jsonl` | One reviewer note per current application: `application_id, tags, summary, suggested_areas, evidence, questions_for_staff, needs_review, review_reasons, drafted_by, model` |
 | `current_applications.jsonl` | Extra: the current applications with their data issues, for the review app |
+| `eval.md`, `eval_results/` | Written by `scripts/evaluate.py`, not by the pipeline (see below) |
 | `run_log.json` | Extra: mode, model, drafts per source, fallbacks with errors, guardrail changes, seconds per model draft (no applicant data, no key) |
 
 `needs_review` means "a person should read the original application closely". It is never a
 decision. Rule checks are always done in Python code, never by a model.
+
+## Evaluate the drafting step
+
+`scripts/evaluate.py` drafts every application in `data/labelled_sample.jsonl` several times with
+the same drafting code as the pipeline and compares the tags and the `needs_review` flag with the
+staff member's labels.
+
+```bash
+python scripts/evaluate.py --offline     # offline drafter, no network
+python scripts/evaluate.py               # the model from the LLM_* settings (90 requests with --runs 3)
+python scripts/evaluate.py --render-only # rebuild eval.md from the saved results
+```
+
+Options: `--runs N` (default 3), `--label NAME` (default `offline` or `llm-<model>`),
+`--sample FILE`, `--output DIR` (default `output`).
+
+Each run saves its raw per-sample records to `output/eval_results/<label>.json`, and
+`output/eval.md` is rebuilt from all saved results. That way offline, hosted and local models
+appear side by side. The report shows tag precision/recall/F1 and exact matches, `needs_review`
+accuracy with a confusion matrix, the samples that go wrong, how much the answers change between
+runs, and time per draft. Every number is computed by the script.
+
+The offline drafter's keyword rules were written with this sample in view, so its score here is
+optimistic; `eval.md` says so next to the numbers.
 
 ## Run the tests
 

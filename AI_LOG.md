@@ -54,3 +54,15 @@
 - **What changed:** `.env` is loaded only from the current folder (`brasswork/envfile.py`), and an
   autouse fixture in `tests/conftest.py` removes all `LLM_*` variables and disables `.env` loading
   for every test. The suite now passes in ~11 s with a real `.env` present.
+
+### 7. The test isolation from entry 6 had a hole (Phase 7)
+- **What happened:** the fix for entry 6 switched off `.env` loading by patching the name
+  `brasswork.cli.load_env_file`, i.e. only where the CLI had imported it. The new evaluation script
+  imports the same function under its own name, so a test of its "missing settings" error would
+  have read my real `.env` and started 90 real Gemini requests.
+- **How it was noticed:** while writing the evaluation script's tests, checking which code paths
+  the isolation fixture actually covered, before the test was run.
+- **What changed:** the fixture now also replaces `dotenv.load_dotenv` itself, which covers every
+  caller; the one test that checks real `.env` loading opts back in with a `real_dotenv` fixture
+  and uses only a temporary folder.
+

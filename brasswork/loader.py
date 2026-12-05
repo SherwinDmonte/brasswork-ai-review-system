@@ -29,6 +29,8 @@ from brasswork.normalize import clean_text, is_plausible_phone, is_valid_email
 
 _ID_IN_BROKEN_LINE = re.compile(r'"application_id"\s*:\s*"([^"\\]{1,100})"')
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+# HTML/script markup in a name or contact field: never part of a real name, so worth a person's look.
+_MARKUP = re.compile(r"<\s*/?\s*[a-z!]|javascript\s*:|\bon[a-z]+\s*=", re.IGNORECASE)
 
 
 @dataclass
@@ -213,6 +215,15 @@ def _soft_issues(record: dict[str, Any]) -> list[str]:
     contact = record.get("emergency_contact")
     if not isinstance(contact, dict) or not clean_text(contact.get("name")):
         issues.append("no emergency contact name")
+
+    guardian_fields = guardian if isinstance(guardian, dict) else {}
+    contact_fields = contact if isinstance(contact, dict) else {}
+    for label, value in (("applicant name", applicant.get("name")), ("email", email),
+                         ("guardian name", guardian_fields.get("name")),
+                         ("emergency contact name", contact_fields.get("name")),
+                         ("emergency contact relationship", contact_fields.get("relationship"))):
+        if isinstance(value, str) and _MARKUP.search(value):
+            issues.append(f"{label} contains HTML or script markup")
 
     return issues
 

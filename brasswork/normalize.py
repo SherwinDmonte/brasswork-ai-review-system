@@ -13,7 +13,9 @@ import unicodedata
 # zero-width (non-)joiner, word joiner, byte order mark, soft hyphen).
 _INVISIBLE = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
 _WHITESPACE = re.compile(r"\s+")
-_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s.]+$")
+# No spaces and none of < > ( ) [ ] , ; : " \ (never in an ordinary address; they show tampering).
+_EMAIL_CHAR = r'[^@\s<>()\[\],;:"\\]'
+_EMAIL = re.compile(rf"^{_EMAIL_CHAR}+@{_EMAIL_CHAR}+\.(?:(?!\.){_EMAIL_CHAR})+$")
 
 
 def clean_text(value: object) -> str:

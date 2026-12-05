@@ -146,6 +146,19 @@ def test_soft_issues_do_not_reject() -> None:
         assert expected in issues
 
 
+def test_markup_in_name_and_contacts_is_a_data_issue() -> None:
+    record = make_record()
+    record["applicant"]["name"] = "Hema <script>alert('name')</script>"
+    record["emergency_contact"] = {"name": "<img src=x onerror=alert(1)>", "phone": "+917000000000",
+                                   "relationship": "parent"}
+    result = validate_line(1, line(record))
+    assert isinstance(result, Application)  # shown to a person, not rejected
+    assert "applicant name contains HTML or script markup" in result.data_issues
+    assert "emergency contact name contains HTML or script markup" in result.data_issues
+    clean = validate_line(1, line(make_record()))
+    assert not any("markup" in issue for issue in clean.data_issues)
+
+
 def test_load_counts_lines_from_one_and_survives_bad_lines(tmp_path: Path) -> None:
     good = line(make_record()).decode()
     content = "﻿" + good + "\r\n" + "{broken\n" + "\n" + good.replace("APP-1", "APP-2") + "\n"

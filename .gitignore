@@ -1,0 +1,32 @@
+# Secrets — never commit real keys
+.env
+.env.*
+!.env.example
+
+# Assignment brief (not part of the deliverable)
+Problem_Statement.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Review app database (staff decisions live locally, not in git)
+instance/
+*.db
+*.sqlite3
+
+# Scratch pipeline runs (the committed results live in output/)
+out/
+tmp_output/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,10 @@
+# Provided data files must stay byte-for-byte identical on every machine.
+# Treat them as binary so Git never converts their line endings.
+data/** -text
+
+# Source files: normalise to LF in the repository.
+*.py text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.txt text eol=lf

@@ -83,7 +83,7 @@ Profiling of the provided files (read-only; nothing was modified).
 
 | Finding | Line / ID | Planned handling |
 |---|---|---|
-| Malformed JSON (unquoted property name) | line 156 (`APP-40318`) | `rejected.csv`: `invalid JSON`; `application_id` extracted best-effort via regex, else blank |
+| Malformed JSON (unquoted property name) — **found in Phase 4:** it is a *truncated copy* of the valid line 132 (same `APP-40318`) | line 156 (`APP-40318`) | `rejected.csv`: `invalid JSON`, `application_id` recovered by regex, and the reason notes that the readable line 132 is kept |
 | Exact duplicate line, same `application_id` | lines 32 and 70 (`APP-41327`) | Second occurrence → `rejected.csv`: `duplicate application_id` (cannot be in `superseded.csv`, which needs a *different* `replaced_by`) |
 | No email and no phone | line 38 (`APP-99744`) | `rejected.csv`: `no contact method` |
 | Empty `requested_areas` | line 116 (`APP-99745`) | `rejected.csv`: `no requested areas` |
@@ -145,6 +145,10 @@ All to be recorded in `DESIGN.md` (and in code comments where relevant).
 14. **Decisions** live in a SQLite database separate from pipeline output; append-only `decision_events` table (no updates/deletes) → full history; current decision = latest event. Decline requires a non-empty reason (server-side validation).
 15. **`decisions.csv` export** = every decision event with an `is_current` column (so history is exported too).
 16. Pipeline also writes an extra `current_applications.jsonl` (the normalised current records) for the web app to read. Extra files are allowed; all required files keep their exact names/columns.
+17. **Induction validity boundary:** valid while `completed_on <= as_of < completed_on + 12 months` — an induction done on 2025-12-01 has expired on 2026-12-01. 29 Feb + 12 months = 28 Feb.
+18. **Stated age** is accepted if it matches the age on `as_of` *or* on the submission date (a birthday in between is not a contradiction).
+19. **Requested area IDs** match exactly, then case-insensitively (`wood` → `WOOD`, noted in the detail); an area requested twice gets one set of rows. An area with no `status` → `area_open = unclear` and no further rows.
+20. **Availability:** windows and slots are placed on real dates in the week of `as_of` (DST-correct), slots also in the neighbouring weeks to catch day/week roll-over; an unreadable window turns a would-be `fail` into `unclear` (it might have matched).
 
 ---
 
@@ -266,13 +270,13 @@ Branch: `feature/rule-checks`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 4.1 | `area_open` | `pass` if area exists and `status == "open"`; `fail` for closed (detail with `closed_until`/note) or unknown | Closed/unknown → only this row | 2.6 | `[INCOMPLETE]` |
-| 4.2 | `age` | Age on `as_of`; `min_age`, `guardian_below` + named guardian; `stated_age` conflict → `unclear`; bad DOB → `unclear` | `APP-45073` unclear; `APP-12325` fail | 2.4 | `[INCOMPLETE]` |
-| 4.3 | `induction` | Area's required induction, valid 12 months from completion, not future-dated | Boundary dates correct | 2.4 | `[INCOMPLETE]` |
-| 4.4 | Time utilities | Parse `HH:MM`; `00:00`/`to<=from` crosses midnight; map weekday + time to real datetimes in the `as_of` week in both zones (DST-safe), compare in `slot_timezone`; handle week wrap (Sun↔Mon) | Correct overlap minutes | 1.5 | `[INCOMPLETE]` |
-| 4.5 | `availability` | ≥ 60 min overlap with any open slot → `pass` (detail names the matching slot and minutes); else `fail`; missing tz / no windows / bad times → `unclear` (detail quotes notes) | `APP-48805`, `APP-62513` unclear | 4.4 | `[INCOMPLETE]` |
-| 4.6 | Write `rule_checks.csv` | `application_id, area_id, check, result, detail`; only for **current** applications; fixed check order | F5 met | 4.1–4.5 | `[INCOMPLETE]` |
-| 4.7 | Unit tests | Exactly 60 min, 59 min, London/Dubai/Singapore conversion, midnight, guardian edge cases (age == `guardian_below`, == `min_age`), induction expiring on `as_of`, METAL at 17 | Tests green | 4.1–4.6 | `[INCOMPLETE]` |
+| 4.1 | `area_open` | `pass` if area exists and `status == "open"`; `fail` for closed (detail with `closed_until`/note) or unknown | Closed/unknown → only this row | 2.6 | `[COMPLETED]` |
+| 4.2 | `age` | Age on `as_of`; `min_age`, `guardian_below` + named guardian; `stated_age` conflict → `unclear`; bad DOB → `unclear` | `APP-45073` unclear; `APP-12325` fail | 2.4 | `[COMPLETED]` |
+| 4.3 | `induction` | Area's required induction, valid 12 months from completion, not future-dated | Boundary dates correct | 2.4 | `[COMPLETED]` |
+| 4.4 | Time utilities | Parse `HH:MM`; `00:00`/`to<=from` crosses midnight; map weekday + time to real datetimes in the `as_of` week in both zones (DST-safe), compare in `slot_timezone`; handle week wrap (Sun↔Mon) | Correct overlap minutes | 1.5 | `[COMPLETED]` |
+| 4.5 | `availability` | ≥ 60 min overlap with any open slot → `pass` (detail names the matching slot and minutes); else `fail`; missing tz / no windows / bad times → `unclear` (detail quotes notes) | `APP-48805`, `APP-62513` unclear | 4.4 | `[COMPLETED]` |
+| 4.6 | Write `rule_checks.csv` | `application_id, area_id, check, result, detail`; only for **current** applications; fixed check order | F5 met | 4.1–4.5 | `[COMPLETED]` |
+| 4.7 | Unit tests | Exactly 60 min, 59 min, London/Dubai/Singapore conversion, midnight, guardian edge cases (age == `guardian_below`, == `min_age`), induction expiring on `as_of`, METAL at 17 | Tests green | 4.1–4.6 | `[COMPLETED]` |
 
 ### Phase 5 — Offline drafter, `drafts.jsonl`, end-to-end CLI → tag `v0.1`
 

@@ -297,7 +297,7 @@ Branch: `feature/offline-drafting`
 | 5.8 | Integration test on provided data | Asserts counts (rejected / superseded / current), every current app has a draft, rule rows per area follow the closed/unknown rule, tags subset of allowed | End-to-end verified | 5.6 | `[COMPLETED]` |
 | 5.9 | Second-dataset robustness test | Synthetic fixture folder in same format (different areas, IDs, `as_of`, time zones, broken lines) | Works on unseen data | 5.6 | `[COMPLETED]` |
 | 5.10 | README (offline run) + CHANGELOG `0.1` entry | Clean-machine setup: venv, `pip install -r requirements.txt`, run command | v0.1 runnable from README alone | 5.6 | `[COMPLETED]` |
-| 5.11 | Merge PR, tag **`v0.1`**, push tag | Verify by fresh clone + checkout `v0.1` + follow README | W3 (v0.1) met | 5.1–5.10 | `[IN PROGRESS]` |
+| 5.11 | Merge PR, tag **`v0.1`**, push tag | Verify by fresh clone + checkout `v0.1` + follow README | W3 (v0.1) met | 5.1–5.10 | `[COMPLETED]` — tagged on merge commit 91d2a56 |
 
 ### Phase 6 — LLM integration
 

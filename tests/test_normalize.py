@@ -1,3 +1,5 @@
+"""Tests for cleaning names, emails, phones and requested areas."""
+
 from brasswork.normalize import (
     clean_text,
     is_plausible_phone,

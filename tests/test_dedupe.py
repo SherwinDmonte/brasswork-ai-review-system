@@ -1,3 +1,5 @@
+"""Tests for duplicate application IDs and grouping repeat applicants (latest submission wins)."""
+
 import copy
 
 from brasswork.dedupe import dedupe, drop_duplicate_ids, identity_keys, note_readable_copies

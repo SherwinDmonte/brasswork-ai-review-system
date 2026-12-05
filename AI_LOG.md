@@ -1,12 +1,15 @@
 # AI log
 
-*Running draft, updated as development goes on. Finalised in Phase 11.*
+Which AI tools were used to build this project, what for, and the places where the AI was wrong or
+its output had to be changed. Every phase was planned, reviewed and approved by me before the next
+one started; nothing was merged without my review.
 
 ## AI tools used
 
 | Tool | Used for |
 |---|---|
 | Claude Code (Anthropic), in VS Code | Reading the brief and data dictionary, profiling the data, drafting `tasks.md`, writing code and tests phase by phase, running the tests, git/PR workflow. Every phase was reviewed and approved by me before the next one started. |
+| Language models *inside the product* (not used to write code) | Drafting reviewer notes: `qwen/qwen3.8-27b` on Groq for the committed `output/`; `gemini-2.5-flash` and `gemini-3.5-flash` (Google AI Studio free tier) and `qwen2.5:3b-instruct` / `qwen3:1.7b` through Ollama for evaluation and testing. Their measured quality is in `output/eval.md`. |
 
 ## Places where the AI was wrong, or where its output was changed
 
@@ -104,3 +107,16 @@
 - **What changed:** the README's own-run examples use `my_output/` (git-ignored) and say why;
   only the exact reproduction command and the review app point at `output/`.
 
+### 11. The redesigned review pages hid content on some screens (Phase 10b)
+- **What happened:** in the UI redesign the AI wrote the "requests per work area" bars as inline
+  `<span>` elements, which ignore width and height, so every bar stayed empty. Its single-column
+  layout for narrow screens used `1fr` columns, which can't shrink below their content, so the
+  detail page ran off the side of a phone-sized screen. The "How it works" cards also had their
+  bottom margin removed, so the next card touched them.
+- **How it was noticed:** the empty bars and the overflow showed up in screenshots of every page,
+  taken in a headless browser at desktop and phone widths before the change was submitted (the
+  rendered page confirmed the bar widths *were* set, which pointed to the CSS). I noticed the
+  touching cards myself when trying the app.
+- **What changed:** the bars are block elements, responsive columns use `minmax(0, 1fr)`, the cards
+  have spacing, and a fallback makes sure no animated content can stay hidden if the browser's
+  animation hooks don't run.

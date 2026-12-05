@@ -11,8 +11,10 @@ the free text is read:
 * review reasons from the deterministic text detectors (triggers.py);
 * questions for staff that follow from those.
 
-Phase 5 drafts everything offline. Phase 6 adds the language model for the
-free-text parts (tags, summary, evidence), behind guardrails.
+The free-text parts (tags, summary, evidence) come from the offline drafter or,
+when a model is configured, from the model behind guardrails (guardrails.py);
+with --batch-size N several applications share one request, except those whose
+text the detectors flag, which always go alone.
 """
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+"""Tests for reading areas.json: valid areas, damaged entries and their warnings."""
+
 import json
 from datetime import date
 from pathlib import Path

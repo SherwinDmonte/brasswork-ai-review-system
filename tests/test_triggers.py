@@ -1,3 +1,5 @@
+"""Tests for the code checks that send an application to a person (unusable, non-English, injection, ...)."""
+
 import pytest
 
 from brasswork.drafting.triggers import is_unusable, looks_non_english, text_review_reasons

@@ -2,23 +2,45 @@
 {% block title %}{{ item.application_id }}{% endblock %}
 {% block content %}
 {% set event = history[0] if history else None %}
-<p><a href="{{ url_for('index') }}">&larr; All applications</a></p>
-<h1>{{ item.application_id }} · {{ item.name }}</h1>
-<p class="muted">Current staff decision:
-  {% if event %}<span class="decision {{ event.decision }}">{{ event.label }}</span> by {{ event.reviewer }} at {{ event.created_at }}
-  {% else %}none yet{% endif %}</p>
+<nav class="crumbs reveal" aria-label="Breadcrumb">
+  <a href="{{ url_for('index') }}"><svg class="icon"><use href="#i-left"/></svg>All applications</a>
+  <span>/</span><span>{{ item.application_id }}</span>
+</nav>
 
-<div class="columns">
-<div class="col">
+<section class="card profile reveal">
+  <span class="avatar h{{ (item.application_id[-1:]|int(0)) % 5 }}" aria-hidden="true">{{ item.name[:1]|upper }}</span>
+  <div>
+    <h1>{{ item.name }}</h1>
+    <div class="meta">
+      <span class="pill">{{ item.application_id }}</span>
+      {% if item.channel %}<span class="pill">{{ item.channel }}</span>{% endif %}
+      {% if item.submitted_at %}<span class="pill"><svg class="icon"><use href="#i-clock"/></svg>{{ item.submitted_at }}</span>{% endif %}
+      {% for area in item.requested_areas %}<span class="pill">{{ area }}</span>{% endfor %}
+      {% if item.needs_review %}<span class="pill flag"><svg class="icon"><use href="#i-flag"/></svg>read closely</span>{% endif %}
+    </div>
+    <p class="muted small">Current staff decision:
+      {% if event %}<span class="decision {{ event.decision }}">{{ event.label }}</span> by {{ event.reviewer }} at {{ event.created_at }}
+      {% else %}none yet{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if next_undecided %}
+      <a class="btn" id="next-undecided" href="{{ url_for('detail', application_id=next_undecided.application_id) }}">Next undecided <kbd>n</kbd><svg class="icon"><use href="#i-right"/></svg></a>
+    {% endif %}
+    <span class="muted small">{{ remaining }} left to decide</span>
+  </div>
+</section>
 
-<section class="card">
-  <h2>Application</h2>
+<div class="grid-2">
+<div>
+
+<section class="card reveal">
+  <div class="card-head"><h2><svg class="icon"><use href="#i-user"/></svg>Application</h2></div>
   {% if item.data_issues %}
     <div class="notice warn"><strong>Data issues found by the pipeline:</strong>
       <ul>{% for issue in item.data_issues %}<li>{{ issue }}</li>{% endfor %}</ul></div>
   {% endif %}
   {% if item.supersedes %}
-    <p class="muted">Replaces earlier submission(s): {{ item.supersedes|join(', ') }}</p>
+    <p class="notice">Replaces earlier submission(s): {{ item.supersedes|join(', ') }}</p>
   {% endif %}
   <table class="fields">
     {% for label, value in item.field_rows() %}
@@ -27,35 +49,44 @@
   </table>
 </section>
 
-<section class="card">
-  <h2>Rule results <span class="muted small">(checked by code, from {{ rule_file }})</span></h2>
+<section class="card reveal">
+  <div class="card-head"><h2><svg class="icon"><use href="#i-shield"/></svg>Rule results</h2>
+    <span class="muted small">checked by code, from {{ rule_file }}</span></div>
   {% if item.rule_rows %}
-  <table class="rules">
-    <thead><tr><th>Area</th><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
-    <tbody>
-    {% for row in item.rule_rows %}
-      {% set result = row.get('result', '') %}
-      <tr class="r-{{ result if result in ('pass', 'fail', 'unclear') else 'other' }}">
-        <td>{{ row.get('area_id', '') }}</td><td>{{ row.get('check', '') }}</td>
-        <td><span class="pill {{ result if result in ('pass', 'fail', 'unclear') else '' }}">{{ result }}</span></td>
-        <td>{{ row.get('detail', '') }}</td>
-      </tr>
+    {% for area_id, rows in item.rule_rows|groupby('area_id') %}
+    <div class="area">
+      <div class="area-head"><span>{{ area_id }}</span>
+        {% set fails = rows|selectattr('result', 'equalto', 'fail')|list|length %}
+        {% set unclear = rows|selectattr('result', 'equalto', 'unclear')|list|length %}
+        {% if fails %}<span class="pill fail">{{ fails }} fail</span>{% elif unclear %}<span class="pill unclear">{{ unclear }} unclear</span>{% else %}<span class="pill pass">all pass</span>{% endif %}
+      </div>
+      <div class="checks">
+        {% for row in rows %}
+          {% set result = row.get('result', '') %}
+          <div class="check">
+            <code>{{ row.get('check', '') }}</code>
+            <span><span class="pill {{ result if result in ('pass', 'fail', 'unclear') else '' }}">{{ result }}</span></span>
+            <span class="detail small">{{ row.get('detail', '') }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
     {% endfor %}
-    </tbody>
-  </table>
-  <p class="muted small">For <em>induction</em>, <strong>pass</strong> means a valid induction is already on record;
-    <strong>fail</strong> means one still has to be booked.</p>
+    <p class="muted small">For <em>induction</em>, <strong>pass</strong> means a valid induction is already on record;
+      <strong>fail</strong> means one still has to be booked.</p>
   {% else %}
-  <p>No rule results for this application.</p>
+    <p class="muted">No rule results for this application.</p>
   {% endif %}
 </section>
 
 </div>
-<div class="col">
+<div>
 
-<section class="card draft" aria-label="AI draft, not a decision">
-  <h2>AI DRAFT — not a decision</h2>
-  <p class="small">Written by software to help you read the application. It can be wrong. It does not
+<section class="card draft reveal" aria-label="AI draft, not a decision">
+  <div class="card-head">
+    <span class="draft-badge"><svg class="icon"><use href="#i-spark"/></svg>AI DRAFT — not a decision</span>
+  </div>
+  <p class="small muted">Written by software to help you read the application. It can be wrong. It does not
     approve or reject anyone; only your decision below counts.</p>
   {% set d = item.draft %}
   {% if d %}
@@ -73,9 +104,9 @@
       <li><strong>{{ s.get('area_id', '') if s is mapping else s }}</strong>{% if s is mapping and s.get('reason') %}: {{ s.get('reason') }}{% endif %}</li>
     {% else %}<li class="muted">none</li>{% endfor %}</ul>
     <h3>Evidence (exact quotes from the application)</h3>
-    <ul>{% for e in d.get('evidence') or [] %}
-      <li>{% if e is mapping %}<span class="muted">{{ e.get('field', '') }}:</span> <q class="text">{{ e.get('quote', '') }}</q>{% else %}{{ e }}{% endif %}</li>
-    {% else %}<li class="muted">none</li>{% endfor %}</ul>
+    {% for e in d.get('evidence') or [] %}
+      {% if e is mapping %}<blockquote class="text"><span class="muted small">{{ e.get('field', '') }}</span><br>{{ e.get('quote', '') }}</blockquote>{% else %}<blockquote class="text">{{ e }}</blockquote>{% endif %}
+    {% else %}<p class="muted">none</p>{% endfor %}
     <h3>Questions for staff</h3>
     <ul>{% for q in d.get('questions_for_staff') or [] %}<li class="text">{{ q }}</li>{% else %}<li class="muted">none</li>{% endfor %}</ul>
   {% else %}
@@ -83,44 +114,47 @@
   {% endif %}
 </section>
 
-<section class="card decide">
-  <h2>Your decision</h2>
+<section class="card decide reveal">
+  <div class="card-head"><h2><svg class="icon"><use href="#i-user"/></svg>Your decision</h2></div>
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="{{ url_for('decide', application_id=item.application_id) }}" id="decision-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <fieldset>
+    <fieldset class="choices">
       <legend>Decision</legend>
+      {% set icons = {'book_induction': 'i-calendar', 'ask_more_info': 'i-message', 'decline': 'i-x'} %}
       {% for key, label in DECISIONS.items() %}
-        <label class="choice"><input type="radio" name="decision" value="{{ key }}" required
-          {% if form.get('decision') == key %}checked{% endif %}> {{ label }}</label>
+        <label class="choice {{ key }}"><input type="radio" name="decision" value="{{ key }}" required
+          {% if form.get('decision') == key %}checked{% endif %}>
+          <span class="tile"><svg class="icon"><use href="#{{ icons[key] }}"/></svg><strong>{{ label }}</strong><kbd>{{ loop.index }}</kbd></span></label>
       {% endfor %}
     </fieldset>
-    <label for="reason">Reason or note <span class="muted small">(required for a decline)</span></label>
-    <textarea id="reason" name="reason" rows="3" maxlength="2000">{{ form.get('reason', '') }}</textarea>
-    <label for="reviewer">Your name</label>
-    <input id="reviewer" name="reviewer" required maxlength="100"
-      value="{{ form.get('reviewer') or session.get('reviewer', '') }}">
-    <button type="submit">Record decision</button>
+    <div class="field">
+      <label for="reason">Reason or note <span class="muted small">(required for a decline)</span>
+        <span class="pill fail req-tag">required</span></label>
+      <textarea id="reason" name="reason" rows="3" maxlength="2000">{{ form.get('reason', '') }}</textarea>
+    </div>
+    <div class="field">
+      <label for="reviewer">Your name</label>
+      <input id="reviewer" name="reviewer" required maxlength="100"
+        value="{{ form.get('reviewer') or session.get('reviewer', '') }}">
+    </div>
+    <button class="btn primary" type="submit"><svg class="icon"><use href="#i-check"/></svg>Record decision</button>
   </form>
   <p class="muted small">Each decision is added to the history; earlier ones are kept.</p>
 </section>
 
-<section class="card">
-  <h2>Decision history</h2>
+<section class="card reveal">
+  <div class="card-head"><h2><svg class="icon"><use href="#i-clock"/></svg>Decision history</h2></div>
   {% if history %}
-  <table class="history">
-    <thead><tr><th>When (UTC)</th><th>Decision</th><th>Reason or note</th><th>By</th></tr></thead>
-    <tbody>
+  <ol class="timeline">
     {% for e in history %}
-      <tr{% if loop.first %} class="latest"{% endif %}>
-        <td>{{ e.created_at }}{% if loop.first %} <span class="pill">current</span>{% endif %}</td>
-        <td><span class="decision {{ e.decision }}">{{ e.label }}</span></td>
-        <td class="text">{{ e.reason }}</td>
-        <td>{{ e.reviewer }}</td>
-      </tr>
+      <li{% if loop.first %} class="latest"{% endif %}>
+        <div class="when">{{ e.created_at }} UTC{% if loop.first %} <span class="pill current">current</span>{% endif %}</div>
+        <div><span class="decision {{ e.decision }}">{{ e.label }}</span> <span class="muted">by {{ e.reviewer }}</span></div>
+        {% if e.reason %}<p class="reason text">{{ e.reason }}</p>{% endif %}
+      </li>
     {% endfor %}
-    </tbody>
-  </table>
+  </ol>
   {% else %}
   <p class="muted">No decisions yet.</p>
   {% endif %}

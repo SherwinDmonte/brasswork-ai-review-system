@@ -1,23 +1,202 @@
-# Brasswork AI Review System
+<div align="center">
 
-A tool for Brasswork Makerspace staff. It reads applications to use the workshop's work areas,
-checks each one against the makerspace's rules, drafts a short note for the reviewer, and (from
-v1.0) gives staff a small local web app where they read the draft and make the decision themselves.
+# ⚙️ Brasswork AI Review System
 
-> **The model drafts. A person decides.** Nothing in this tool decides anything about an applicant.
+### The model drafts. A person decides.
 
-**Status:** the pipeline works end to end offline (`v0.1`) and with a hosted or local language
-model; the review web app and the evaluation script are done. See [`tasks.md`](tasks.md) for the plan and
-progress and [`CHANGELOG.md`](CHANGELOG.md) for what has changed.
+A review tool for Brasswork Makerspace staff: it reads applications to use the workshop's work areas,
+checks every one against the makerspace rules **in code**, writes a short **AI draft** for the
+reviewer, and gives staff a local web app where **they** make the decision.
 
-## Requirements
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-append--only-003B57?logo=sqlite&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)
+![Offline](https://img.shields.io/badge/offline_mode-no_key_needed-2ea44f)
+![LLM](https://img.shields.io/badge/LLM-any_OpenAI--compatible_API-8b5cf6)
 
-- Python 3.11 or newer (`python --version`)
-- Git
+[**Quick start**](#-quick-start) · [**Architecture**](#-architecture) · [**Screenshots**](#-screenshots) ·
+[**Web app**](#-review-applications-in-the-web-app) · [**Model used**](#-model-used) · [**Evaluation**](#-evaluate-the-drafting-step)
 
-No API key, account or internet connection is needed for offline mode.
+</div>
 
-## Setup
+---
+
+<!-- Demo recording: replace the line below with the real link when it is ready. -->
+> 🎥 **Demo recording:** _coming soon_
+
+<img src="docs/screenshots/landing.png" alt="Overview page of the review app: progress ring, summary cards, queue and requests per work area" width="100%">
+
+## ✨ Highlights
+
+| | |
+|---|---|
+| 🛡️ **The AI never decides** | Drafts are notes, shown in a box labelled *AI DRAFT — not a decision*. Only a staff member records *Book an induction*, *Ask for more information* or *Decline*. |
+| 📏 **Rules in code, not in a model** | Area open, age, induction and availability are checked by Python and written to `rule_checks.csv` as `pass` / `fail` / `unclear`. |
+| 🔒 **Private by design** | The model only sees the applicant's free text and the rule outcomes, never names, contacts, dates of birth or guardians. |
+| 🧱 **Guardrails on every answer** | Tags outside the allowed list are dropped, quotes must be exact copies, decision words are removed, and the model can never clear a flag found by code. |
+| 📴 **Works offline** | `--offline` drafts with keyword rules: no key, no network, same output files. |
+| 📦 **Safe batching** | `--batch-size N` sends several applications per request; any application whose text looks risky is always sent alone. |
+| 🧾 **Decisions are history** | Every decision is a new row in SQLite (triggers block edits and deletes) and can be exported to `decisions.csv`. |
+| 🎨 **Modern review UI** | Landing overview, filters and search, dark/light theme, animations that respect *reduced motion*, keyboard shortcuts. Runs with a strict Content-Security-Policy and no inline scripts. |
+
+## 📚 Contents
+
+- [Quick start](#-quick-start)
+- [Architecture](#-architecture)
+- [Screenshots](#-screenshots)
+- [Setup](#-setup)
+- [Run the pipeline (offline)](#-run-the-pipeline-offline)
+- [Run the pipeline with a language model](#-run-the-pipeline-with-a-language-model)
+- [Model used](#-model-used)
+- [Bonus: local model](#-bonus-local-model)
+- [Output files](#-output-files)
+- [Review applications in the web app](#-review-applications-in-the-web-app)
+- [Evaluate the drafting step](#-evaluate-the-drafting-step)
+- [Run the tests](#-run-the-tests)
+- [Project layout](#-project-layout)
+
+## 🚀 Quick start
+
+```bash
+git clone https://github.com/SherwinDmonte/brasswork-ai-review-system.git
+cd brasswork-ai-review-system
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+
+python -m webapp --output output                       # review the committed model run
+# open http://127.0.0.1:5000/
+```
+
+To produce your own run without any key: `python -m brasswork --input data --output my_output --offline`.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph IN["📥 Input (data/, never modified)"]
+        A[applications.jsonl]
+        R[areas.json]
+    end
+
+    subgraph PIPE["⚙️ Pipeline · python -m brasswork"]
+        L["Loader & validation<br/>loader.py · normalize.py"]
+        D["De-duplication<br/>dedupe.py"]
+        C["Rule checks in code<br/>rules.py · timeutil.py"]
+        T["Risk triggers<br/>triggers.py"]
+        DR{"Drafter<br/>drafter.py"}
+        OFF["Offline drafter<br/>keyword rules"]
+        LLM["LLM client<br/>any OpenAI-compatible API"]
+        G["Guardrails<br/>guardrails.py"]
+    end
+
+    subgraph OUT["📤 Output folder"]
+        REJ[rejected.csv]
+        SUP[superseded.csv]
+        RC[rule_checks.csv]
+        DRF[drafts.jsonl]
+        CUR[current_applications.jsonl]
+        LOG[run_log.json]
+    end
+
+    subgraph APP["🖥️ Review app · python -m webapp"]
+        W["Flask app<br/>landing · list · detail"]
+        DB[("decisions.db<br/>append-only SQLite")]
+        EX[decisions.csv]
+    end
+
+    STAFF(["👤 Staff reviewer"])
+
+    A --> L
+    R --> L
+    L -- unusable lines --> REJ
+    L --> D
+    D -- earlier submissions --> SUP
+    D --> C --> RC
+    C --> T --> DR
+    DR -- "--offline" --> OFF
+    DR -- "free text + rule outcomes only" --> LLM
+    LLM --> G
+    OFF --> G
+    G --> DRF
+    D --> CUR
+    DR --> LOG
+
+    CUR --> W
+    RC --> W
+    DRF --> W
+    REJ --> W
+    SUP --> W
+    STAFF <--> W
+    W -- "every decision = new row" --> DB
+    DB -- export --> EX
+```
+
+<details>
+<summary><b>How one application is drafted (sequence)</b></summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Pipeline
+    participant T as Triggers (code)
+    participant M as Language model
+    participant G as Guardrails (code)
+    participant F as drafts.jsonl
+
+    P->>T: experience + project idea + rule outcomes
+    T-->>P: review reasons (instructions, HTML, other language, sensitive topics, …)
+    alt text was flagged
+        P->>M: sent alone (never batched)
+    else not flagged
+        P->>M: batched with up to N others, as refs A1…An (no IDs, no names)
+    end
+    M-->>G: JSON draft (tags, summary, evidence, questions)
+    G->>G: drop unknown tags, inexact quotes, decision words
+    G->>G: keep every review reason found by code
+    alt answer missing or invalid
+        G->>M: retry that application alone
+        M-->>G: JSON draft, or failure → offline fallback
+    end
+    G->>F: draft labelled with drafted_by and model
+    Note over F: A draft is a note. A staff member decides in the web app.
+```
+
+</details>
+
+<details>
+<summary><b>Evaluation flow</b></summary>
+
+```mermaid
+flowchart LR
+    S[labelled_sample.jsonl] --> E["scripts/evaluate.py<br/>same drafting code"]
+    E -- "N runs per sample" --> J["eval_results/LABEL.json"]
+    J --> M["eval.md<br/>F1 · exact match · needs_review · stability · speed"]
+```
+
+</details>
+
+## 📸 Screenshots
+
+| Overview | Applications |
+|---|---|
+| <img src="docs/screenshots/landing.png" alt="Overview page" width="100%"> | <img src="docs/screenshots/applications.png" alt="Application list with filters" width="100%"> |
+| **Application detail, AI draft and decision** | **Light theme** |
+| <img src="docs/screenshots/detail.png" alt="Detail page with rule results, AI draft, decision form and history" width="100%"> | <img src="docs/screenshots/light-theme.png" alt="Application list in the light theme" width="100%"> |
+
+<details>
+<summary><b>What you are looking at</b></summary>
+
+- **Overview:** progress ring, counts that link to filtered lists, the reviewer's queue, requests per work area, how the system works, and which model wrote the drafts.
+- **Applications:** quick-filter chips, search (press <kbd>/</kbd>), filters for area, channel, flag, rule result and decision, and clickable rows.
+- **Detail:** the full application with any data issues, rule results grouped by area, the AI draft in its own labelled box, the decision form (<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>), the decision history, and *Next undecided* (<kbd>n</kbd>).
+- **Light theme:** the sun/moon button in the header; the choice is remembered.
+
+</details>
+
+## 🧰 Setup
+
+**Requirements:** Python 3.11 or newer (`python --version`) and Git. No API key, account or internet connection is needed for offline mode.
 
 ```bash
 git clone https://github.com/SherwinDmonte/brasswork-ai-review-system.git
@@ -41,7 +220,7 @@ pip install -r requirements-dev.txt
 
 (`requirements.txt` alone is enough to run the tool; `-dev` adds `pytest`.)
 
-## Run the pipeline (offline)
+## 📴 Run the pipeline (offline)
 
 ```bash
 python -m brasswork --input data --output my_output --offline
@@ -67,11 +246,13 @@ Any folder with an `applications.jsonl` and an `areas.json` in the same format c
 | `--output` | Folder for the result files (created if missing) |
 | `--offline` | Draft without a language model: no network calls, no API key |
 | `--as-of` | Judge ages and inductions on this date (default: `as_of` in `areas.json`) |
+| `--batch-size` | Applications per model request, 1–20 (default 1; see below) |
 
 Exit codes: `0` success (bad lines are reported, never fatal), `2` the input folder can't be used
-(missing `applications.jsonl` / `areas.json`, or an unreadable `areas.json`).
+(missing `applications.jsonl` / `areas.json`, or an unreadable `areas.json`), or the model settings
+are missing.
 
-## Run the pipeline with a language model
+## 🤖 Run the pipeline with a language model
 
 Drafting uses any **OpenAI-compatible chat completions API**, configured with three environment
 variables (names in [`.env.example`](.env.example)):
@@ -95,22 +276,29 @@ Examples (all have free options):
 | Provider | `LLM_BASE_URL` | `LLM_MODEL` (example) |
 |---|---|---|
 | Google Gemini (free tier, key from aistudio.google.com) | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
-| Groq (free tier) | `https://api.groq.com/openai/v1` | `llama-3.1-8b-instant` |
+| Groq (free tier) | `https://api.groq.com/openai/v1` | `qwen/qwen3.8-27b` |
 | Ollama (local, no key) | `http://localhost:11434/v1` | `qwen2.5:3b-instruct` |
 
 Optional: `LLM_REQUESTS_PER_MINUTE` paces requests to stay under a free-tier rate limit (e.g. `8`);
 `LLM_TIMEOUT` (seconds, default 60) and `LLM_MAX_RETRIES` (default 4).
 
-Optional batching: `--batch-size 10` puts up to 10 applications in one request, so a free-tier
-daily request limit lasts about four times longer (the 205 applications take about 45 requests
-instead of 205). Applications whose text the code flags (instructions to the model or reviewer,
-HTML/script, no readable words, another language, sensitive topics, questions) are always sent
-alone, so they can never influence another applicant's draft. Each batched answer is matched back
-by a short ref (`A1`…`A10`; application IDs are not sent) and checked against that applicant's own
-text; an applicant missing from the answer, or in a failed batch, is retried alone before falling
-back. The default `--batch-size 1` sends one application per request.
+<details>
+<summary><b>📦 Batching (<code>--batch-size</code>)</b></summary>
 
-How model drafting behaves:
+`--batch-size 10` puts up to 10 applications in one request, so a free-tier daily request limit
+lasts about four times longer (the 205 applications take about 45 requests instead of 205).
+Applications whose text the code flags (instructions to the model or reviewer, HTML/script, no
+readable words, another language, sensitive topics, questions) are always sent alone, so they can
+never influence another applicant's draft. Each batched answer is matched back by a short ref
+(`A1`…`A10`; application IDs are not sent) and checked against that applicant's own text; an
+applicant missing from the answer, or in a failed batch, is retried alone before falling back.
+The default `--batch-size 1` sends one application per request. `run_log.json` records how many
+requests were single, batched or retried alone.
+
+</details>
+
+<details open>
+<summary><b>🛡️ How model drafting behaves</b></summary>
 
 - Only the applicant's `experience` and `project_idea`, the requested areas and the pass/fail/unclear
   outcome of each rule check are sent. No name, contact details, date of birth, guardian or
@@ -124,7 +312,9 @@ How model drafting behaves:
 - If the three variables are missing, the command stops with exit code 2 and a message, so an
   offline run is never mistaken for a model run.
 
-## Model used
+</details>
+
+## 🧠 Model used
 
 The committed `output/` was drafted with **`qwen/qwen3.8-27b` on Groq's free tier**
 (OpenAI-compatible endpoint `https://api.groq.com/openai/v1`, temperature 0, JSON mode) with
@@ -133,14 +323,8 @@ code flags sent alone. All 205 drafts came from the model (no fallbacks, no retr
 `output/run_log.json`. To reproduce, set the three `LLM_*` variables for Groq, then:
 
 ```bash
-LLM_MODEL=qwen/qwen3.8-27b LLM_REQUESTS_PER_MINUTE=1.2 python -m brasswork --input data --output output --batch-size 5
+LLM_MODEL=qwen/qwen3.8-27b LLM_REQUESTS_PER_MINUTE=1.2 python -m brasswork --input data --output my_output --batch-size 5
 ```
-
-Why this setup: Gemini's free daily quotas ran out (`gemini-2.5-flash` during the second full run;
-`gemini-3.5-flash` allows only 20 requests per day, fewer than even a batched run needs), and Groq's free tier for this model allows 8,000
-tokens and only 1,000 *output* tokens per minute and about 200,000 tokens per day. Batches of five
-keep each request under the output limit and the whole run (about 87,000 tokens) within the daily
-limit. The output limit, not the model, sets the pace: the run took about 50 minutes.
 
 Results on the labelled sample, copied from [`output/eval.md`](output/eval.md) (30 samples × 3 runs
 each):
@@ -155,6 +339,16 @@ each):
 
 \* Mostly waiting for Groq's per-minute output limit; a single request takes about half a second.
 
+<details>
+<summary><b>Why this setup, and how to read the numbers</b></summary>
+
+Gemini's free daily quotas ran out (`gemini-2.5-flash` during the second full run;
+`gemini-3.5-flash` allows only 20 requests per day, fewer than even a batched run needs), and
+Groq's free tier for this model allows 8,000 tokens and only 1,000 *output* tokens per minute and
+about 200,000 tokens per day. Batches of five keep each request under the output limit and the
+whole run (about 87,000 tokens) within the daily limit. The output limit, not the model, sets the
+pace: the run took about 50 minutes.
+
 The offline drafter's score is optimistic: its keyword rules were written with this sample in
 view. The two models used in batches score higher than `gemini-2.5-flash` used one at a time, but
 they are also newer and larger models, so this does not show that batching itself helps. Every
@@ -162,7 +356,9 @@ model's typical mistake is adding a plausible extra tag (`repair` for someone wh
 `electronics` for "pair my code with hardware"); none missed an application the staff member
 flagged.
 
-## Bonus: local model
+</details>
+
+## 💻 Bonus: local model
 
 The same pipeline runs against a local model through [Ollama](https://ollama.com), with no key and
 no internet:
@@ -172,8 +368,11 @@ ollama pull qwen2.5:3b-instruct
 # PowerShell: $env:LLM_BASE_URL="http://localhost:11434/v1"; $env:LLM_MODEL="qwen2.5:3b-instruct"; $env:LLM_API_KEY=""
 export LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen2.5:3b-instruct LLM_API_KEY= LLM_TIMEOUT=180
 python -m brasswork --input data --output output_local
-python scripts/evaluate.py   # saved as local-qwen2.5-3b-instruct
+python scripts/evaluate.py --output my_output   # saved as local-qwen2.5-3b-instruct
 ```
+
+<details>
+<summary><b>Model, hardware and comparison with a hosted model</b></summary>
 
 | | |
 |---|---|
@@ -202,7 +401,9 @@ runs, numbers from `output/eval.md`):
 For this data the hosted models are better drafters; the local model is a usable fallback when
 the network or the quota is not available.
 
-## Output files
+</details>
+
+## 📤 Output files
 
 | File | Contents |
 |---|---|
@@ -213,12 +414,12 @@ the network or the quota is not available.
 | `current_applications.jsonl` | Extra: the current applications with their data issues, for the review app |
 | `eval.md`, `eval_results/` | Written by `scripts/evaluate.py`, not by the pipeline (see below) |
 | `decisions.csv` | Written by the review app's export (see below), not by the pipeline |
-| `run_log.json` | Extra: mode, model, drafts per source, fallbacks with errors, guardrail changes, seconds per model draft (no applicant data, no key) |
+| `run_log.json` | Extra: mode, model, batch size, requests, drafts per source, fallbacks with errors, guardrail changes, seconds per model draft (no applicant data, no key) |
 
 `needs_review` means "a person should read the original application closely". It is never a
 decision. Rule checks are always done in Python code, never by a model.
 
-## Review applications in the web app
+## 🖥️ Review applications in the web app
 
 After running the pipeline, start the local review app with one command:
 
@@ -231,24 +432,31 @@ python -m webapp --output output
 Then open <http://127.0.0.1:5000/>. Options: `--port 5050` if 5000 is taken, `--db FILE` for
 the decision database (default `instance/decisions.db`). The app listens on this computer only.
 
-- **List:** every current application, with rule-check counts, the "read closely" flag and the
-  staff decision. You can search (ID, name, email, text) and filter by area, channel, flag, rule
-  results and decision, and sort.
-- **Detail:** the full application (with any data issues the pipeline found), the rule results
-  from `rule_checks.csv`, and the draft in a separate box marked **AI DRAFT — not a decision**.
+| Page | Route | What it shows |
+|---|---|---|
+| **Overview** | `/` | Progress ring, counts, the reviewer's queue, requests per work area, how it works, which model drafted |
+| **Applications** | `/applications` | Every current application with rule-check counts, the "read closely" flag and the staff decision; search (ID, name, email, text), quick filters, filters by area, channel, flag, rule results and decision, and sorting |
+| **Detail** | `/applications/<id>` | The full application (with any data issues), rule results grouped by area, the draft in a separate box marked **AI DRAFT — not a decision**, the decision form and the history |
+| **Rejected & superseded** | `/other` | Lines that could not be used, and earlier submissions that were replaced |
+| **Export** | `/export/decisions.csv` | Downloads every decision and saves `decisions.csv` in the output folder |
+
 - **Decision:** *Book an induction*, *Ask for more information* or *Decline* (a decline needs a
   reason), plus your name. Nothing is pre-selected and nothing is filled in from the draft.
 - **History:** every decision is a new row in SQLite; earlier ones are never changed or deleted.
   The current decision is the latest one. Decisions are stored apart from the pipeline output, and
   the drafts are never changed.
-- **Export:** *Export decisions.csv* downloads every decision (the whole history, with
-  `is_current` marking the latest) and also saves it as `decisions.csv` in the output folder.
-  Columns: `application_id, decision, reason, reviewer, decided_at` (UTC), `is_current`.
+- **Export columns:** `application_id, decision, reason, reviewer, decided_at` (UTC), `is_current`
+  (the whole history, with `is_current` marking the latest).
+
+**Keyboard shortcuts:** <kbd>/</kbd> search · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> choose a decision · <kbd>n</kbd> next undecided application.
+The theme button switches between dark and light; animations are turned off when the system asks for
+reduced motion, and every page works without JavaScript.
 
 If the pipeline is run again while the app is open, reload the page to see the new output.
-Applicant text is always shown as plain text, so HTML or scripts in an application cannot run.
+Applicant text is always shown as plain text, so HTML or scripts in an application cannot run; the
+app also sends a strict Content-Security-Policy and checks a CSRF token on every decision.
 
-## Evaluate the drafting step
+## 📊 Evaluate the drafting step
 
 `scripts/evaluate.py` drafts every application in `data/labelled_sample.jsonl` several times with
 the same drafting code as the pipeline and compares the tags and the `needs_review` flag with the
@@ -263,24 +471,73 @@ python scripts/evaluate.py --render-only # rebuild eval.md from the saved result
 These add to the committed `output/eval.md`; to try the script without changing it, add
 `--output my_output`.
 
-Options: `--runs N` (default 3), `--label NAME` (default `offline` or `llm-<model>`),
-`--sample FILE`, `--output DIR` (default `output`).
+Options: `--runs N` (default 3), `--batch-size N` (default 1), `--label NAME` (default `offline`,
+`hosted-<model>` or `local-<model>`, with `-batchN` when batching), `--sample FILE`, `--output DIR`
+(default `output`).
 
 Each run saves its raw per-sample records to `output/eval_results/<label>.json`, and
 `output/eval.md` is rebuilt from all saved results. That way offline, hosted and local models
 appear side by side. The report shows tag precision/recall/F1 and exact matches, `needs_review`
 accuracy with a confusion matrix, the samples that go wrong, how much the answers change between
-runs, and time per draft. Every number is computed by the script.
+runs, requests per run, and time per draft. Every number is computed by the script.
 
 The offline drafter's keyword rules were written with this sample in view, so its score here is
 optimistic; `eval.md` says so next to the numbers.
 
-## Run the tests
+## ✅ Run the tests
 
 ```bash
 python -m pytest
 ```
 
 The tests include a full offline run with all network access blocked, a run on a second,
-different dataset in the same format, and a checksum check that the provided `data/` files are
-unchanged.
+different dataset in the same format, fuzzing with hundreds of corrupted input lines (the web app
+must open every one), batching against a fake model server, web app security checks (escaping,
+CSRF, CSP, append-only history), and a checksum check that the provided `data/` files are unchanged.
+
+## 🗂️ Project layout
+
+<details>
+<summary><b>Show the tree</b></summary>
+
+```
+brasswork/              the pipeline (python -m brasswork)
+├── cli.py              command line, exit codes
+├── loader.py           read and validate applications.jsonl
+├── normalize.py        clean names, emails, phones, areas
+├── dedupe.py           newest submission per person wins
+├── rules.py            rule checks in code (area, age, induction, availability)
+├── timeutil.py         time zones and availability overlap
+├── pipeline.py         runs the steps, writes the output files and run_log.json
+├── evaluation.py       metrics for scripts/evaluate.py
+└── drafting/
+    ├── triggers.py     risky text found by code (always sent alone)
+    ├── prompt.py       system prompts, single and batched
+    ├── llm_client.py   stdlib OpenAI-compatible client with retries and pacing
+    ├── drafter.py      single and batched drafting, fallbacks, circuit breaker
+    ├── guardrails.py   checks on every model answer
+    └── offline.py      keyword drafter, no network
+webapp/                 the review app (python -m webapp)
+├── app.py              routes, CSRF, security headers, overview stats
+├── data.py             reads the pipeline output
+├── db.py               append-only SQLite decision store
+├── templates/          landing, list, detail, other, message
+└── static/             style.css (dark/light design), app.js (progressive enhancement)
+scripts/evaluate.py     evaluation on the labelled sample
+tests/                  pytest suite
+data/                   provided input (unchanged)
+output/                 committed model run and evaluation
+docs/screenshots/       images used in this README
+```
+
+</details>
+
+---
+
+<div align="center">
+
+See [`CHANGELOG.md`](CHANGELOG.md) for what has changed and [`AI_LOG.md`](AI_LOG.md) for how AI tools were used.
+
+**The model drafts. A person decides.**
+
+</div>

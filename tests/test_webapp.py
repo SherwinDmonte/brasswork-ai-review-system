@@ -41,7 +41,7 @@ def client(app):
 
 
 def _ids(html: str) -> list[str]:
-    return re.findall(r'href="/applications/(APP-[^"]+)"', html)
+    return re.findall(r'(?<!data-)href="/applications/(APP-[^"]+)"', html)
 
 
 def _token(client, app_id: str) -> str:
@@ -65,7 +65,7 @@ def _first_id(output_dir: Path) -> str:
 
 def test_list_shows_every_current_application(client, output_dir):
     data = load_review_data(output_dir)
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/applications").get_data(as_text=True)
     assert len(_ids(html)) == len(data.items) == 205
     assert "205 current applications" in html
 
@@ -73,35 +73,54 @@ def test_list_shows_every_current_application(client, output_dir):
 def test_filters(client, output_dir):
     data = load_review_data(output_dir)
     flagged = {i.application_id for i in data.items if i.needs_review}
-    assert set(_ids(client.get("/?review=yes").get_data(as_text=True))) == flagged
+    assert set(_ids(client.get("/applications?review=yes").get_data(as_text=True))) == flagged
 
     failing = {i.application_id for i in data.items if i.rule_counts["fail"]}
-    assert set(_ids(client.get("/?checks=fail").get_data(as_text=True))) == failing
+    assert set(_ids(client.get("/applications?checks=fail").get_data(as_text=True))) == failing
 
     metal = {i.application_id for i in data.items if "METAL" in i.requested_areas}
-    assert set(_ids(client.get("/?area=METAL").get_data(as_text=True))) == metal
+    assert set(_ids(client.get("/applications?area=METAL").get_data(as_text=True))) == metal
 
     one = data.items[0]
-    assert _ids(client.get(f"/?q={one.application_id.lower()}").get_data(as_text=True)) == [one.application_id]
-    assert "No applications match" in client.get("/?q=zzzz-no-such-text").get_data(as_text=True)
+    assert _ids(client.get(f"/applications?q={one.application_id.lower()}").get_data(as_text=True)) == [one.application_id]
+    assert "No applications match" in client.get("/applications?q=zzzz-no-such-text").get_data(as_text=True)
 
 
 def test_decision_filter_and_sort(client, output_dir):
     app_id = _first_id(output_dir)
     _decide(client, app_id, "ask_more_info", "Which weekend suits you?")
-    assert _ids(client.get("/?decision=ask_more_info").get_data(as_text=True)) == [app_id]
-    assert app_id not in _ids(client.get("/?decision=undecided").get_data(as_text=True))
-    assert _ids(client.get("/?decision=decline").get_data(as_text=True)) == []
+    assert _ids(client.get("/applications?decision=ask_more_info").get_data(as_text=True)) == [app_id]
+    assert app_id not in _ids(client.get("/applications?decision=undecided").get_data(as_text=True))
+    assert _ids(client.get("/applications?decision=decline").get_data(as_text=True)) == []
 
-    ids = _ids(client.get("/?sort=id").get_data(as_text=True))
+    ids = _ids(client.get("/applications?sort=id").get_data(as_text=True))
     assert ids == sorted(ids)
+
+
+def test_landing_page_shows_overview(client, output_dir):
+    html = client.get("/").get_data(as_text=True)
+    assert "A person decides." in html
+    assert 'data-count="205"' in html            # current applications
+    assert "0 of 205 decided" in html
+    app_id = _first_id(output_dir)
+    _decide(client, app_id, "ask_more_info", reason="more")
+    assert "1 of 205 decided" in client.get("/").get_data(as_text=True)
+
+
+def test_detail_links_to_next_undecided(client, output_dir):
+    app_id = _first_id(output_dir)
+    html = client.get(f"/applications/{app_id}").get_data(as_text=True)
+    nxt = re.search(r'id="next-undecided" href="/applications/([^"]+)"', html).group(1)
+    assert nxt != app_id
+    assert "205 left to decide" in html
 
 
 def test_missing_output_folder_shows_instructions(tmp_path):
     client = create_app(tmp_path / "nothing", tmp_path / "d.db").test_client()
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "Run the pipeline first" in response.get_data(as_text=True)
+    for page in ("/", "/applications"):
+        response = client.get(page)
+        assert response.status_code == 200
+        assert "Run the pipeline first" in response.get_data(as_text=True)
 
 
 # --------------------------------------------------------------------------- detail
@@ -258,8 +277,8 @@ def test_unusual_application_id_can_be_opened_and_decided(tmp_path) -> None:
 
     app = create_app(out, tmp_path / "d.db", secret_key="test")
     client = app.test_client()
-    html = client.get("/").get_data(as_text=True)
-    link = re.search(r'href="(/applications/[^"]+)"', html).group(1)
+    html = client.get("/applications").get_data(as_text=True)
+    link = re.search(r'(?<!data-)href="(/applications/[^"]+)"', html).group(1)
     page = client.get(link)
     assert page.status_code == 200
     text = page.get_data(as_text=True)
@@ -271,3 +290,10 @@ def test_unusual_application_id_can_be_opened_and_decided(tmp_path) -> None:
                                          "reviewer": "Asha", "csrf_token": token}, follow_redirects=True)
     assert response.status_code == 200 and "Recorded: Ask for more information." in response.get_data(as_text=True)
     assert app.extensions["decision_store"].history("APP/1 <b>x</b>")[0].decision == "ask_more_info"
+
+
+def test_progress_percent_shows_a_first_decision():
+    from webapp.app import _percent
+    assert _percent(0, 205) == 0 and _percent(0, 0) == 0
+    assert _percent(1, 205) == 0.5          # not rounded down to 0
+    assert _percent(103, 205) == 50 and _percent(205, 205) == 100

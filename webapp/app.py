@@ -92,6 +92,53 @@ def filter_items(items: list[ReviewItem], args, current: dict) -> list[ReviewIte
     return sorted(result, key=key, reverse=reverse)
 
 
+def _percent(part: int, whole: int) -> float | int:
+    """Share as a percentage; one decimal below 10% so a first decision doesn't show as 0."""
+    if not whole:
+        return 0
+    value = 100 * part / whole
+    return round(value, 1) if 0 < value < 10 else round(value)
+
+
+def overview(data: ReviewData, current: dict) -> dict:
+    """Numbers for the landing page, all computed from the pipeline output and the decisions."""
+    items = data.items
+    total = len(items)
+    decided = sum(1 for i in items if i.application_id in current)
+    by_decision = {key: 0 for key in DECISIONS}
+    for event in current.values():
+        if event.decision in by_decision and data.get(event.application_id):
+            by_decision[event.decision] += 1
+    areas: dict[str, int] = {}
+    for item in items:
+        for area in item.requested_areas:
+            areas[area] = areas.get(area, 0) + 1
+    drafted_by: dict[str, int] = {}
+    models: dict[str, int] = {}
+    for item in items:
+        if item.draft:
+            source = str(item.draft.get("drafted_by") or "unknown")
+            drafted_by[source] = drafted_by.get(source, 0) + 1
+            if item.draft.get("model"):
+                models[str(item.draft["model"])] = models.get(str(item.draft["model"]), 0) + 1
+    return {
+        "total": total,
+        "flagged": sum(1 for i in items if i.needs_review),
+        "failing": sum(1 for i in items if i.rule_counts["fail"]),
+        "unclear": sum(1 for i in items if i.rule_counts["unclear"]),
+        "decided": decided,
+        "undecided": total - decided,
+        "percent": _percent(decided, total),
+        "by_decision": by_decision,
+        "areas": sorted(areas.items(), key=lambda kv: (-kv[1], kv[0])),
+        "area_max": max(areas.values()) if areas else 1,
+        "drafted_by": drafted_by,
+        "models": models,
+        "rejected": len(data.rejected),
+        "superseded": len(data.superseded),
+    }
+
+
 def create_app(output_dir: Path, db_path: Path | None = None, secret_key: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
@@ -110,6 +157,11 @@ def create_app(output_dir: Path, db_path: Path | None = None, secret_key: str | 
         return {"csrf_token": csrf_token, "DECISIONS": DECISIONS, "output_dir": str(output_dir)}
 
     @app.route("/")
+    def landing():
+        data = cache.get()
+        return render_template("landing.html", data=data, stats=overview(data, store.current()))
+
+    @app.route("/applications")
     def index():
         data = cache.get()
         current = store.current()
@@ -121,11 +173,19 @@ def create_app(output_dir: Path, db_path: Path | None = None, secret_key: str | 
         )
 
     def _detail(application_id: str, error: str | None = None, form=None, status: int = 200):
-        item = cache.get().get(application_id)
+        data = cache.get()
+        item = data.get(application_id)
         if item is None:
             abort(404)
+        current = store.current()
+        ordered = sorted(data.items, key=lambda i: i.submitted_sort_key())
+        position = next(n for n, i in enumerate(ordered) if i.application_id == application_id)
+        later = ordered[position + 1:] + ordered[:position]
+        next_undecided = next((i for i in later if i.application_id not in current), None)
         return render_template("detail.html", item=item, history=store.history(application_id),
-                               error=error, form=form or {}, rule_file=RULE_CHECKS_FILE), status
+                               error=error, form=form or {}, rule_file=RULE_CHECKS_FILE,
+                               next_undecided=next_undecided,
+                               remaining=sum(1 for i in data.items if i.application_id not in current)), status
 
     @app.route("/applications/<path:application_id>")
     def detail(application_id: str):

@@ -1,21 +1,43 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Applications</h1>
-
 {% for problem in data.problems %}<p class="notice warn">{{ problem }}</p>{% endfor %}
 
 {% if not data.ready %}
-  <div class="notice warn">
+  <h1>Applications</h1>
+  <div class="card notice warn">
     <p><strong>No pipeline output to review yet</strong> in <code>{{ output_dir }}</code>.</p>
     <p>Run the pipeline first, then reload this page:</p>
     <pre>python -m brasswork --input data --output {{ output_dir }} --offline</pre>
   </div>
 {% else %}
-<p class="muted">{{ data.items|length }} current applications · {{ decided }} with a staff decision ·
-  {{ data.items|length - decided }} undecided. Drafts are written by software and are only notes for you.</p>
+<div class="page-head reveal">
+  <div>
+    <h1>Applications</h1>
+    <p class="muted">{{ data.items|length }} current applications · {{ decided }} with a staff decision ·
+      {{ data.items|length - decided }} undecided. Drafts are written by software and are only notes for you.</p>
+  </div>
+  <a class="btn primary" href="{{ url_for('index', decision='undecided') }}"><svg class="icon"><use href="#i-right"/></svg>Undecided first</a>
+</div>
 
-<form class="filters" method="get" action="{{ url_for('index') }}">
-  <label>Search <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="ID, name, email, text"></label>
+{% set quick = [
+  ('All', {}),
+  ('Undecided', {'decision': 'undecided'}),
+  ('Flagged to read closely', {'review': 'yes'}),
+  ('Failing check', {'checks': 'fail'}),
+  ('Unclear check', {'checks': 'unclear'}),
+  ('All checks pass', {'checks': 'clean'}),
+] %}
+<nav class="chips reveal" aria-label="Quick filters">
+  {% for label, params in quick %}
+    {% set active = (params|dictsort) == (args.to_dict()|dictsort) %}
+    <a class="chip {{ 'active' if active }}" href="{{ url_for('index', **params) }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<form class="card filters reveal" method="get" action="{{ url_for('index') }}">
+  <label>Search
+    <span class="search-wrap"><svg class="icon"><use href="#i-search"/></svg>
+      <input id="q" type="search" name="q" value="{{ args.get('q', '') }}" placeholder="ID, name, email, text"><kbd>/</kbd></span></label>
   <label>Area
     <select name="area"><option value="">Any</option>
       {% for a in data.all_areas() %}<option value="{{ a }}" {% if args.get('area') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
@@ -44,36 +66,42 @@
     <select name="sort">
       {% for k, v in sorts.items() %}<option value="{{ k }}" {% if args.get('sort', 'submitted') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
     </select></label>
-  <button type="submit">Apply</button>
-  <a href="{{ url_for('index') }}">Clear</a>
+  <div class="actions">
+    <button class="btn primary" type="submit">Apply</button>
+    <a class="btn ghost" href="{{ url_for('index') }}">Clear</a>
+  </div>
 </form>
 
-<p class="muted">Showing {{ items|length }} of {{ data.items|length }}.</p>
+<p class="muted small">Showing {{ items|length }} of {{ data.items|length }}.</p>
+<div class="table-wrap reveal">
 <table class="list">
-  <thead><tr><th>Application</th><th>Name</th><th>Submitted</th><th>Channel</th><th>Areas</th>
+  <thead><tr><th>Applicant</th><th>Submitted</th><th>Channel</th><th>Areas</th>
     <th>Rule checks</th><th>Flagged</th><th>Staff decision</th></tr></thead>
   <tbody>
   {% for item in items %}
     {% set counts = item.rule_counts %}
     {% set event = current.get(item.application_id) %}
-    <tr>
-      <td><a href="{{ url_for('detail', application_id=item.application_id) }}">{{ item.application_id }}</a></td>
-      <td>{{ item.name }}</td>
-      <td>{{ item.submitted_at }}</td>
-      <td>{{ item.channel }}</td>
-      <td>{{ item.requested_areas|join(', ') }}</td>
-      <td class="counts">
+    <tr data-href="{{ url_for('detail', application_id=item.application_id) }}">
+      <td><div class="who">
+        <span class="avatar h{{ (item.application_id[-1:]|int(0)) % 5 }}" aria-hidden="true">{{ item.name[:1]|upper }}</span>
+        <div>{{ item.name }}<small><a href="{{ url_for('detail', application_id=item.application_id) }}">{{ item.application_id }}</a></small></div>
+      </div></td>
+      <td class="small nowrap">{{ item.submitted_at[:16]|replace("T", " ") }}</td>
+      <td><span class="pill">{{ item.channel or '—' }}</span></td>
+      <td class="small">{{ item.requested_areas|join(', ') }}</td>
+      <td><div class="counts">
         <span class="pill pass" title="pass">{{ counts.pass }} pass</span>
         {% if counts.fail %}<span class="pill fail" title="fail">{{ counts.fail }} fail</span>{% endif %}
         {% if counts.unclear %}<span class="pill unclear" title="unclear">{{ counts.unclear }} unclear</span>{% endif %}
-      </td>
-      <td>{% if item.needs_review %}<span class="pill flag">read closely</span>{% endif %}</td>
+      </div></td>
+      <td>{% if item.needs_review %}<span class="pill flag"><svg class="icon"><use href="#i-flag"/></svg>read closely</span>{% endif %}</td>
       <td>{% if event %}<span class="decision {{ event.decision }}">{{ event.label }}</span>{% else %}<span class="muted">undecided</span>{% endif %}</td>
     </tr>
   {% else %}
-    <tr><td colspan="8">No applications match these filters.</td></tr>
+    <tr><td colspan="7" class="empty">No applications match these filters.</td></tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 {% endblock %}

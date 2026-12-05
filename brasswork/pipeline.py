@@ -45,6 +45,7 @@ def run_pipeline(
     client=None,
     model_name: str = "",
     progress=None,
+    batch_size: int = 1,
 ) -> PipelineSummary:
     """Run every stage. Raises InputError only for problems with the input folder.
 
@@ -80,7 +81,7 @@ def run_pipeline(
     ]
     use_model = not offline and client is not None
     outcomes = draft_all(contexts, offline=not use_model, client=client, model_name=model_name,
-                         progress=progress)
+                         progress=progress, batch_size=batch_size)
     drafts = [outcome.draft for outcome in outcomes]
     rejections = note_readable_copies(loaded.rejections, loaded.applications) + deduped.duplicates
     rejections.sort(key=lambda r: r.line_number)
@@ -129,13 +130,13 @@ def run_pipeline(
     summary.files_written.append(current_path)
 
     log_path = output_dir / config.RUN_LOG_FILE
-    write_json(log_path, build_run_log(outcomes, use_model, model_name, client))
+    write_json(log_path, build_run_log(outcomes, use_model, model_name, client, batch_size))
     summary.files_written.append(log_path)
 
     return summary
 
 
-def build_run_log(outcomes, use_model: bool, model_name: str, client) -> dict:
+def build_run_log(outcomes, use_model: bool, model_name: str, client, batch_size: int = 1) -> dict:
     """Counts, fallbacks and timings for this run. No applicant data, no API key."""
     import statistics
 
@@ -153,6 +154,8 @@ def build_run_log(outcomes, use_model: bool, model_name: str, client) -> dict:
         "model": model_name if use_model else "",
         "base_url": client.settings.base_url if use_model else "",
         "drafts": len(outcomes),
+        "batch_size": batch_size if use_model else None,
+        "requests": _request_counts(outcomes) if use_model else {},
         "drafted_by": by_source,
         "fallbacks": [
             {"application_id": o.draft["application_id"], "error": o.error}
@@ -165,4 +168,15 @@ def build_run_log(outcomes, use_model: bool, model_name: str, client) -> dict:
             "median": round(statistics.median(model_times), 3) if model_times else None,
             "max": round(max(model_times), 3) if model_times else None,
         },
+    }
+
+
+def _request_counts(outcomes) -> dict:
+    """How the model was asked: single requests, batched requests, retries alone."""
+    batches = {o.request for o in outcomes if o.request.startswith("batch-")}
+    return {
+        "single": sum(1 for o in outcomes if o.request == "single"),
+        "batched": len(batches),
+        "drafts_from_batches": sum(1 for o in outcomes if o.request.startswith("batch-")),
+        "retried_alone": sum(1 for o in outcomes if o.request == "retry-alone"),
     }

@@ -277,10 +277,8 @@ def offline_draft(ctx: DraftContext, drafted_by: str = "offline") -> dict:
     }
 
 
-def model_messages(ctx: DraftContext) -> list[dict[str, str]]:
-    """What is sent to the model for this application (see prompt.py)."""
-    from brasswork.drafting.prompt import build_messages
-
+def _model_inputs(ctx: DraftContext) -> tuple[list[dict[str, object]], list[dict[str, str]]]:
+    """Requested areas and rule outcomes as sent to the model (no rule `detail` text)."""
     requested = [
         {"area_id": area.area_id if area else rid,
          "name": area.name if area else "unknown area",
@@ -288,7 +286,42 @@ def model_messages(ctx: DraftContext) -> list[dict[str, str]]:
         for rid, area in ctx.requested
     ]
     outcomes = [{"area_id": r.area_id, "check": r.check, "result": r.result} for r in ctx.rule_results]
+    return requested, outcomes
+
+
+def model_messages(ctx: DraftContext) -> list[dict[str, str]]:
+    """What is sent to the model for this application (see prompt.py)."""
+    from brasswork.drafting.prompt import build_messages
+
+    requested, outcomes = _model_inputs(ctx)
     return build_messages(ctx.experience, ctx.project_idea, requested, outcomes)
+
+
+def batch_messages(contexts: list[DraftContext]) -> tuple[list[dict[str, str]], dict[str, DraftContext]]:
+    """One request for several applications, each under a short ref (A1, A2, ...).
+
+    Returns the messages and ref -> context. The application ID is not sent.
+    """
+    from brasswork.drafting.prompt import batch_item, build_batch_messages
+
+    refs: dict[str, DraftContext] = {}
+    items = []
+    for number, ctx in enumerate(contexts, start=1):
+        ref = f"A{number}"
+        refs[ref] = ctx
+        requested, outcomes = _model_inputs(ctx)
+        items.append(batch_item(ref, ctx.experience, ctx.project_idea, requested, outcomes))
+    return build_batch_messages(items), refs
+
+
+def must_go_alone(ctx: DraftContext) -> bool:
+    """True if this application is never put in a request with other applicants.
+
+    Any text the code itself flags (instructions to the model or reviewer, markup,
+    no readable words, another language, sensitive topics, questions, repetition)
+    is sent on its own, so it cannot influence anyone else's draft.
+    """
+    return bool(text_review_reasons(ctx.experience, ctx.project_idea))
 
 
 def llm_draft(ctx: DraftContext, client, model_name: str) -> tuple[dict, list[str]]:
@@ -300,7 +333,11 @@ def llm_draft(ctx: DraftContext, client, model_name: str) -> tuple[dict, list[st
 
     answer = client.complete(model_messages(ctx))
     cleaned = clean_model_output(parse_json_object(answer), ctx.experience, ctx.project_idea)
+    return assemble_llm_draft(ctx, cleaned, model_name), cleaned.notes
 
+
+def assemble_llm_draft(ctx: DraftContext, cleaned, model_name: str) -> dict:
+    """The full draft from the model's cleaned answer plus everything code decides."""
     parts = code_parts(ctx)
     if is_unusable(ctx.experience) and is_unusable(ctx.project_idea):
         # Nothing readable to describe: don't let the model invent tags or a story.
@@ -321,7 +358,47 @@ def llm_draft(ctx: DraftContext, client, model_name: str) -> tuple[dict, list[st
         "drafted_by": "llm",
         "model": model_name,
     }
-    return draft, cleaned.notes
+    return draft
+
+
+def llm_draft_batch(contexts: list[DraftContext], client, model_name: str
+                    ) -> tuple[dict[str, tuple[dict, list[str]]], dict[str, str]]:
+    """Draft several applications with one request.
+
+    Every returned item is matched to its application by ref and goes through
+    the same guardrails as a single draft, against that application's own text
+    only (so a quote taken from another applicant is dropped).
+    Returns ({application_id: (draft, notes)}, {application_id: why it must be retried alone}).
+    Raises LLMError / ModelOutputError if the request or the whole answer fails.
+    """
+    from brasswork.drafting.guardrails import ModelOutputError, clean_model_output, parse_json_object
+
+    messages, refs = batch_messages(contexts)
+    data = parse_json_object(client.complete(messages))
+    items = data.get("drafts")
+    if not isinstance(items, list):
+        raise ModelOutputError("batched answer has no 'drafts' list")
+
+    by_ref: dict[str, list[dict]] = {}
+    for item in items:
+        if isinstance(item, dict) and isinstance(item.get("ref"), str):
+            by_ref.setdefault(item["ref"].strip().upper(), []).append(item)
+
+    drafted: dict[str, tuple[dict, list[str]]] = {}
+    retry: dict[str, str] = {}
+    for ref, ctx in refs.items():
+        found = by_ref.get(ref, [])
+        if len(found) != 1:
+            retry[ctx.application_id] = ("missing from the batched answer" if not found
+                                         else "answered more than once in the batched answer")
+            continue
+        cleaned = clean_model_output(found[0], ctx.experience, ctx.project_idea)
+        drafted[ctx.application_id] = (assemble_llm_draft(ctx, cleaned, model_name), cleaned.notes)
+    unknown = sorted(set(by_ref) - set(refs))
+    if unknown:
+        for draft, notes in drafted.values():
+            notes.append("batched answer also had unknown refs (ignored)")
+    return drafted, retry
 
 
 @dataclass
@@ -330,6 +407,7 @@ class DraftOutcome:
     seconds: float
     error: str = ""  # why the model was not used (fallback), if it wasn't
     notes: list[str] = field(default_factory=list)  # guardrail changes
+    request: str = ""  # "single", "batch-<n>" (n-th batched request), "retry-alone", "none" (model skipped)
 
 
 MAX_CONSECUTIVE_FAILURES = 5
@@ -341,36 +419,106 @@ def draft_all(
     client=None,
     model_name: str = "",
     progress=None,
+    batch_size: int = 1,
 ) -> list[DraftOutcome]:
-    """Draft every context, offline or with the model.
+    """Draft every context, offline or with the model. Outcomes are in the input order.
 
     With a model, any failure for one application falls back to the offline
     draft for that application (drafted_by "offline_fallback"). After
-    MAX_CONSECUTIVE_FAILURES failures in a row the model is not called again in
-    this run, so an unreachable endpoint cannot stall it.
+    MAX_CONSECUTIVE_FAILURES failed requests in a row the model is not called
+    again in this run, so an unreachable endpoint cannot stall it.
+
+    batch_size > 1 puts up to that many applications in one request, but only
+    applications whose text the code does not flag (see must_go_alone); flagged
+    ones are always sent alone. An application missing from a batched answer, or
+    in a batch whose request failed, is retried alone before falling back.
     """
     import time
 
-    outcomes: list[DraftOutcome] = []
-    failures_in_a_row = 0
-    for index, ctx in enumerate(contexts, start=1):
+    total = len(contexts)
+    outcomes: list[DraftOutcome | None] = [None] * total
+    state = {"failures": 0, "done": 0}
+
+    def finish(index: int, outcome: DraftOutcome) -> None:
+        outcomes[index] = outcome
+        state["done"] += 1
+        if progress:
+            progress(state["done"], total, outcome)
+
+    def single(index: int, request: str) -> None:
+        ctx = contexts[index]
         started = time.perf_counter()
-        if offline or client is None:
-            outcome = DraftOutcome(offline_draft(ctx), 0.0)
-        elif failures_in_a_row >= MAX_CONSECUTIVE_FAILURES:
+        if state["failures"] >= MAX_CONSECUTIVE_FAILURES:
             outcome = DraftOutcome(offline_draft(ctx, "offline_fallback"), 0.0,
-                                   error="model skipped after repeated failures")
+                                   error="model skipped after repeated failures", request="none")
         else:
             try:
                 draft, notes = llm_draft(ctx, client, model_name)
-                outcome = DraftOutcome(draft, 0.0, notes=notes)
-                failures_in_a_row = 0
+                outcome = DraftOutcome(draft, 0.0, notes=notes, request=request)
+                state["failures"] = 0
             except Exception as exc:  # noqa: BLE001 - any failure: fall back, never stop the run
-                failures_in_a_row += 1
+                state["failures"] += 1
                 outcome = DraftOutcome(offline_draft(ctx, "offline_fallback"), 0.0,
-                                       error=f"{type(exc).__name__}: {exc}"[:300])
+                                       error=f"{type(exc).__name__}: {exc}"[:300], request=request)
         outcome.seconds = time.perf_counter() - started
-        outcomes.append(outcome)
-        if progress:
-            progress(index, len(contexts), outcome)
-    return outcomes
+        finish(index, outcome)
+
+    if offline or client is None:
+        for index, ctx in enumerate(contexts):
+            started = time.perf_counter()
+            outcome = DraftOutcome(offline_draft(ctx), 0.0)
+            outcome.seconds = time.perf_counter() - started
+            finish(index, outcome)
+        return outcomes  # type: ignore[return-value]
+
+    if batch_size <= 1:
+        for index in range(total):
+            single(index, "single")
+        return outcomes  # type: ignore[return-value]
+
+    # Plan: flagged applications alone (in place), the rest in groups of batch_size.
+    plan: list[list[int]] = []
+    group: list[int] = []
+    for index, ctx in enumerate(contexts):
+        if must_go_alone(ctx):
+            plan.append([index])
+        else:
+            group.append(index)
+            if len(group) == batch_size:
+                plan.append(group)
+                group = []
+    if group:
+        plan.append(group)
+
+    batch_number = 0
+    for indexes in plan:
+        if len(indexes) == 1:
+            single(indexes[0], "single")
+            continue
+        batch_number += 1
+        label = f"batch-{batch_number}"
+        if state["failures"] >= MAX_CONSECUTIVE_FAILURES:
+            for index in indexes:
+                single(index, label)
+            continue
+        started = time.perf_counter()
+        try:
+            drafted, retry = llm_draft_batch([contexts[i] for i in indexes], client, model_name)
+            state["failures"] = 0
+        except Exception as exc:  # noqa: BLE001 - the whole batch failed: try each alone
+            state["failures"] += 1
+            reason = f"batched request failed ({type(exc).__name__}: {exc})"[:200]
+            drafted, retry = {}, {contexts[i].application_id: reason for i in indexes}
+        share = (time.perf_counter() - started) / len(indexes)
+        for index in indexes:
+            app_id = contexts[index].application_id
+            if app_id in drafted:
+                draft, notes = drafted[app_id]
+                outcome = DraftOutcome(draft, share, notes=notes, request=label)
+                finish(index, outcome)
+            else:
+                single(index, "retry-alone")
+                outcome = outcomes[index]
+                outcome.seconds += share
+                outcome.notes.insert(0, f"retried alone: {retry.get(app_id, 'not drafted in batch')}")
+    return outcomes  # type: ignore[return-value]

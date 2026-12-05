@@ -45,6 +45,19 @@ def _progress(done: int, total: int, outcome) -> None:
         print(f"  [{done}/{total}] drafted", file=sys.stderr)
 
 
+MAX_BATCH_SIZE = 20
+
+
+def _batch_size(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
+    if not 1 <= number <= MAX_BATCH_SIZE:
+        raise argparse.ArgumentTypeError(f"must be between 1 and {MAX_BATCH_SIZE}")
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m brasswork",
@@ -77,6 +90,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="judge ages and inductions on this date (default: as_of in areas.json)",
     )
+    parser.add_argument(
+        "--batch-size",
+        type=_batch_size,
+        default=1,
+        help=f"with a model: up to N applications per request (1-{MAX_BATCH_SIZE}, default 1). "
+             "Applications whose text the code flags are always sent alone",
+    )
     return parser
 
 
@@ -99,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         summary = run_pipeline(
             args.input, args.output, offline=args.offline, as_of=args.as_of,
             client=client, model_name=model_name, progress=None if args.offline else _progress,
+            batch_size=args.batch_size,
         )
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)

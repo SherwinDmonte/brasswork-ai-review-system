@@ -171,7 +171,8 @@ All to be recorded in `DESIGN.md` (and in code comments where relevant).
 brasswork-ai-review-system/
 ├── brasswork/                 # Python package
 │   ├── __main__.py            # python -m brasswork --input … --output … [--offline]
-│   ├── cli.py                 # argument parsing, orchestration, summary printout
+│   ├── cli.py                 # argument parsing, summary printout (--as-of override)
+│   ├── pipeline.py            # runs the stages in order, writes output files
 │   ├── config.py              # allowed tags, check names, defaults
 │   ├── io_utils.py            # CSV / JSONL writers (UTF-8, fixed column order)
 │   ├── normalize.py           # name / email / phone / text normalisation
@@ -238,14 +239,14 @@ Branch: `feature/load-validate`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 2.1 | Robust line reader | Read as UTF-8 (tolerate BOM, CRLF); line numbers from 1; blank lines → rejected ("empty line") except trailing newline | Never crashes on a line | 1.5 | `[INCOMPLETE]` |
-| 2.2 | JSON parse with error capture | `invalid JSON: <msg>`; best-effort regex extraction of `application_id` from broken line | Line 156 rejected with ID | 2.1 | `[INCOMPLETE]` |
-| 2.3 | Structural validation | Must be an object; `application_id` non-empty string; `applicant.name` non-empty; email or phone non-empty (after trimming / zero-width removal); `requested_areas` non-empty list of strings. Multiple problems joined in one reason | `APP-99744`, `APP-99745` rejected | 2.2 | `[INCOMPLETE]` |
-| 2.4 | Soft validation (warnings, not rejection) | Email format, DOB parse, `stated_age` type, timezone validity, window format, channel value, `submitted_at` parse → attached as `data_issues` for review reasons | Non-fatal issues surfaced | 2.3 | `[INCOMPLETE]` |
-| 2.5 | Normalisation helpers | NFKC, strip zero-width chars, collapse whitespace, lowercase email, digits-only phone (last 10 digits) | Used by dedupe and checks | 1.5 | `[INCOMPLETE]` |
-| 2.6 | `areas.json` loader | Validate structure; error message (not traceback) if areas file itself is missing/broken | Clear failure for a broken areas file | 1.5 | `[INCOMPLETE]` |
-| 2.7 | Write `rejected.csv` | Columns exactly `line_number, application_id, reason`; header always written even if empty | F2 met | 2.3 | `[INCOMPLETE]` |
-| 2.8 | Unit tests | Each rejection reason, BOM/CRLF, blank lines, non-object JSON, Arabic name kept | Tests green | 2.1–2.7 | `[INCOMPLETE]` |
+| 2.1 | Robust line reader | Read as UTF-8 (tolerate BOM, CRLF); line numbers from 1; blank lines → rejected ("empty line") except trailing newline | Never crashes on a line | 1.5 | `[COMPLETED]` |
+| 2.2 | JSON parse with error capture | `invalid JSON: <msg>`; best-effort regex extraction of `application_id` from broken line | Line 156 rejected with ID | 2.1 | `[COMPLETED]` |
+| 2.3 | Structural validation | Must be an object; `application_id` non-empty string; `applicant.name` non-empty; email or phone non-empty (after trimming / zero-width removal); `requested_areas` non-empty list of strings. Multiple problems joined in one reason | `APP-99744`, `APP-99745` rejected | 2.2 | `[COMPLETED]` |
+| 2.4 | Soft validation (warnings, not rejection) | Email format, DOB parse, `stated_age` type, timezone validity, window format, channel value, `submitted_at` parse → attached as `data_issues` for review reasons | Non-fatal issues surfaced | 2.3 | `[COMPLETED]` |
+| 2.5 | Normalisation helpers | NFKC, strip zero-width chars, collapse whitespace, lowercase email, digits-only phone (last 10 digits) | Used by dedupe and checks | 1.5 | `[COMPLETED]` |
+| 2.6 | `areas.json` loader | Validate structure; error message (not traceback) if areas file itself is missing/broken | Clear failure for a broken areas file | 1.5 | `[COMPLETED]` |
+| 2.7 | Write `rejected.csv` | Columns exactly `line_number, application_id, reason`; header always written even if empty | F2 met | 2.3 | `[COMPLETED]` |
+| 2.8 | Unit tests | Each rejection reason, BOM/CRLF, blank lines, non-object JSON, Arabic name kept | Tests green | 2.1–2.7 | `[COMPLETED]` |
 
 ### Phase 3 — Duplicate and repeat-applicant handling → `superseded.csv`
 

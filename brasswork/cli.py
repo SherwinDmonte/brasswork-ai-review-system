@@ -8,7 +8,17 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import date
 from pathlib import Path
+
+from brasswork.pipeline import InputError, run_pipeline
+
+
+def _iso_date(value: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}") from None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -37,6 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="draft without a language model: no network calls, no API key needed",
     )
+    parser.add_argument(
+        "--as-of",
+        type=_iso_date,
+        default=None,
+        help="judge ages and inductions on this date (default: as_of in areas.json)",
+    )
     return parser
 
 
@@ -47,7 +63,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: input folder not found: {args.input}", file=sys.stderr)
         return 2
 
-    # Pipeline stages are added phase by phase (see tasks.md):
-    # load/validate -> dedupe -> rule checks -> drafting -> write outputs.
-    print("Pipeline stages are not implemented yet (Phase 1 scaffold).", file=sys.stderr)
-    return 1
+    try:
+        summary = run_pipeline(args.input, args.output, offline=args.offline, as_of=args.as_of)
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    for warning in summary.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    print(f"Read {summary.total_lines} lines: {summary.accepted} usable, {summary.rejected} rejected.")
+    for path in summary.files_written:
+        print(f"  wrote {path}")
+    return 0

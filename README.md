@@ -34,8 +34,25 @@ python -m pytest
 
 ## Usage
 
-*Pipeline, review app and evaluation instructions will be added as each part is built.*
+*Review app and evaluation instructions will be added as each part is built.*
+
+### Pipeline
 
 ```bash
-python -m brasswork --input data --output output [--offline]
+python -m brasswork --input data --output output [--offline] [--as-of YYYY-MM-DD]
 ```
+
+| Option | Meaning |
+|---|---|
+| `--input` | Folder containing `applications.jsonl` and `areas.json` |
+| `--output` | Folder for the result files (created if missing) |
+| `--offline` | Draft without a language model: no network calls, no API key |
+| `--as-of` | Judge ages and inductions on this date (default: `as_of` in `areas.json`) |
+
+Exit codes: `0` success (bad lines are reported, not fatal), `2` the input folder can't be used.
+
+Files written so far:
+
+| File | Contents |
+|---|---|
+| `rejected.csv` | `line_number, application_id, reason` — lines that can't be used (line numbers count from 1) |

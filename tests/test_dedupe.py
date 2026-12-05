@@ -1,7 +1,7 @@
 import copy
 
-from brasswork.dedupe import dedupe, drop_duplicate_ids, identity_keys
-from brasswork.loader import Application
+from brasswork.dedupe import dedupe, drop_duplicate_ids, identity_keys, note_readable_copies
+from brasswork.loader import Application, Rejection
 
 TZ = "Asia/Kolkata"
 _line = 0
@@ -167,3 +167,12 @@ def test_no_order_warning_for_single_submission_or_clean_timestamps() -> None:
     a = app("A", submitted="2026-11-01T10:00:00+05:30")
     b = app("B", submitted="2026-11-02T10:00:00+05:30")
     assert dedupe([a, b], TZ).current[0].data_issues == []
+
+
+def test_rejected_line_points_to_readable_copy() -> None:
+    kept = app("APP-40318", line=132)
+    broken = Rejection(156, "APP-40318", "invalid JSON: x")
+    unrelated = Rejection(38, "APP-99744", "no contact method")
+    noted = note_readable_copies([broken, unrelated], [kept])
+    assert noted[0].reason == "invalid JSON: x; a readable line with this application_id is kept (line 132)"
+    assert noted[1].reason == "no contact method"

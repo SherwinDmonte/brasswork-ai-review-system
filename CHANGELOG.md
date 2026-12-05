@@ -26,3 +26,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Repeat applicants are grouped by name + date of birth, name + email or name + phone (normalised);
   the latest `submitted_at` is kept and earlier submissions go to `superseded.csv`. A shared family
   email alone does not merge two people.
+- When a repeat applicant's submissions include an unreadable `submitted_at` or one without a time
+  zone offset, the current application gets a data issue saying which submission is latest is
+  uncertain.

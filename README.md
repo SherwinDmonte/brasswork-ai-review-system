@@ -79,8 +79,9 @@ variables (names in [`.env.example`](.env.example)):
 | `LLM_MODEL` | Model name |
 | `LLM_API_KEY` | API key (leave empty for a local runtime such as Ollama) |
 
-Set them in your shell, or copy `.env.example` to `.env` and fill it in (`.env` is git-ignored;
-real environment variables take precedence over it). Then run without `--offline`:
+Set them in your shell, or copy `.env.example` to `.env` in the folder you run the command from
+(the project folder) and fill it in. `.env` is git-ignored, only `./.env` is read, and real
+environment variables take precedence over it. Then run without `--offline`:
 
 ```bash
 python -m brasswork --input data --output output

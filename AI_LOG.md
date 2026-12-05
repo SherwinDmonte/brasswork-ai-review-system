@@ -40,3 +40,17 @@
 - **What changed:** tags are recovered from the part before `:` / `.`; when code finds no readable
   words, the model's tags, summary and evidence are discarded; the prompt now discourages filler
   questions. A re-run on the same problem applications confirmed each fix.
+
+### 6. Test suite could reach the real model API once a `.env` existed (Phase 6)
+- **What happened:** the CLI called `load_dotenv()` with no path. python-dotenv then searches
+  upwards from the *code's* folder, not the current folder, so it always found the project `.env`.
+  As soon as I added my Gemini key, the tests that call the CLI inherited my real settings: a
+  fake-server test was paced by my `LLM_REQUESTS_PER_MINUTE=8` (205 requests ≈ 25 minutes), and the
+  next test, meant to check the "missing settings" error, would have sent 205 real requests to
+  Gemini and used my free-tier quota. The AI's tests had only ever run on a machine without `.env`.
+- **How it was noticed:** the test run that normally takes ~12 s hung after merging PR #8. The run
+  was stopped; tracing it led to the dotenv search behaviour. It was stopped before the
+  real-API test.
+- **What changed:** `.env` is loaded only from the current folder (`brasswork/envfile.py`), and an
+  autouse fixture in `tests/conftest.py` removes all `LLM_*` variables and disables `.env` loading
+  for every test. The suite now passes in ~11 s with a real `.env` present.

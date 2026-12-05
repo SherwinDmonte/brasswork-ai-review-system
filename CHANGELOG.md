@@ -20,6 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   after 5 consecutive model failures.
 - `run_log.json` with counts, fallbacks, guardrail changes and draft timings.
 
+### Fixed
+- `.env` is read only from the current folder. python-dotenv's default upward search from the code's
+  location picked up the project `.env` during tests, slowing a fake-server test to ~25 minutes via
+  the real `LLM_REQUESTS_PER_MINUTE` and putting a real-API run within reach of the test suite.
+  Every test now starts with `LLM_*` variables removed and `.env` loading disabled.
+
 ### Changed
 - Running without `--offline` now requires the `LLM_*` settings and exits with code 2 if they are
   missing, instead of drafting offline with a warning.

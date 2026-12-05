@@ -42,3 +42,6 @@ RULE_CHECKS_FILE = "rule_checks.csv"
 RULE_CHECKS_COLUMNS = ("application_id", "area_id", "check", "result", "detail")
 
 DRAFTS_FILE = "drafts.jsonl"
+
+# Extra file (not required by the brief): the current applications, for the review app.
+CURRENT_APPLICATIONS_FILE = "current_applications.jsonl"

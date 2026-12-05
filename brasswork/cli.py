@@ -81,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
             f"Rule checks: {counts.get('pass', 0)} pass, {counts.get('fail', 0)} fail, "
             f"{counts.get('unclear', 0)} unclear."
         )
+    print(f"Drafts: {summary.drafted} written, {summary.needs_review} flagged for a person to read.")
     for path in summary.files_written:
         print(f"  wrote {path}")
     return 0

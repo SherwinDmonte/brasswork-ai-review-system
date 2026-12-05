@@ -1,0 +1,31 @@
+# AI log
+
+*Running draft, updated as development goes on. Finalised in Phase 11.*
+
+## AI tools used
+
+| Tool | Used for |
+|---|---|
+| Claude Code (Anthropic), in VS Code | Reading the brief and data dictionary, profiling the data, drafting `tasks.md`, writing code and tests phase by phase, running the tests, git/PR workflow. Every phase was reviewed and approved by me before the next one started. |
+
+## Places where the AI was wrong, or where its output was changed
+
+### 1. Missed that the broken JSON line is a copy of a valid line (Phase 0 → found in Phase 4)
+- **What happened:** the initial data profiling reported line 156 (`APP-40318`) simply as "malformed JSON". The profiling script skipped lines it couldn't parse before counting duplicate IDs, so it never saw that line 132 has the same `application_id`.
+- **How it was noticed:** in Phase 4 an end-to-end test asserted that no rejected ID appears in `rule_checks.csv`; it failed for `APP-40318`. A character diff then showed line 156 is line 132 cut off after 350 of 701 characters.
+- **What changed:** the rejection stays, but its reason now says the readable line 132 is kept, so `rejected.csv` doesn't suggest an application was lost. The data notes in `tasks.md` were corrected.
+
+### 2. Same area requested twice in different case produced duplicate rows (Phase 4)
+- **What happened:** area IDs are matched case-insensitively (`wood` → `WOOD`), but the first version de-duplicated requested areas by their raw text, so `["wood", "WOOD"]` would have produced the Woodshop's four rule rows twice.
+- **How it was noticed:** while writing the test for case-insensitive matching, the AI wrote a vague assertion that accepted either 4 or 8 rows instead of deciding what was correct. Pinning the assertion to exactly 4 rows exposed the bug.
+- **What changed:** rule checks now de-duplicate by the resolved area ID; the test asserts exactly one set of rows.
+
+### 3. Wrong time-zone arithmetic in a test (Phase 4)
+- **What happened:** a test claimed Sun 19:00–21:00 in London overlaps a Mon 00:00–03:00 Kolkata slot by 90 minutes. London is UTC+0 in December and Kolkata UTC+5:30, so the window is Mon 00:30–02:30 Kolkata — fully inside the slot, 120 minutes. The code was right; the AI's expected value was wrong.
+- **How it was noticed:** the test failed; working the conversion by hand showed the code's 120 was correct. All 240 availability results were also cross-checked against a separate, deliberately simple minute-by-minute implementation (0 mismatches).
+- **What changed:** the expectation was corrected and a genuinely partial case (Sun 18:00–20:00 London → 90 min) was added.
+
+### 4. Review reason for an unreadable timestamp landed on the wrong application (Phase 3)
+- **What happened:** the plan said an unreadable `submitted_at` should be treated as the oldest submission *and* get a review reason. The implementation recorded the reason only on the broken submission itself — which, being treated as oldest, is the one superseded and never shown to a reviewer.
+- **How it was noticed:** I spotted the gap when checking the Phase 3 code against `tasks.md`.
+- **What changed:** the person's *current* application now gets a data issue naming the submission that made the order uncertain (PR #4).

@@ -1,3 +1,5 @@
+"""Tests for the rule checks: area open, age and guardian, induction validity, availability."""
+
 from datetime import date
 
 import pytest

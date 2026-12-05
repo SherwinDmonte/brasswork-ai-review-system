@@ -1,3 +1,5 @@
+"""Tests for time zones, windows crossing midnight and availability overlap."""
+
 from datetime import date
 
 import pytest

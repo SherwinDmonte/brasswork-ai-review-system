@@ -6,7 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
+Final version: pipeline with model and offline drafting, review web app, evaluation, documentation.
+
 ### Added
+- `DESIGN.md`: how the system works, what is sent to the model and why, what is left to a person,
+  and what it does not handle.
+- `AI_LOG.md` finalised: AI tools used (development and inside the product) and 11 places where
+  the AI was wrong or its output changed, with how each was noticed.
 - Review app landing page at `/`: progress ring, summary counts that link to filtered lists, the
   reviewer's queue, requests per work area, how the system works and which model drafted.
 - Review app redesign: dark and light themes (remembered), icons, animated counts, bars and
@@ -124,3 +132,7 @@ The pipeline works end to end in offline mode.
   `fail` or `unclear`, each with a plain-language detail.
 - Rejected lines whose `application_id` also belongs to a readable line now say so (line 156 in
   the provided data is a truncated copy of line 132).
+
+[Unreleased]: https://github.com/SherwinDmonte/brasswork-ai-review-system/compare/v1.0...HEAD
+[1.0.0]: https://github.com/SherwinDmonte/brasswork-ai-review-system/compare/v0.1...v1.0
+[0.1.0]: https://github.com/SherwinDmonte/brasswork-ai-review-system/releases/tag/v0.1

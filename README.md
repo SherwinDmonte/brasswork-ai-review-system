@@ -16,7 +16,7 @@ reviewer, and gives staff a local web app where **they** make the decision.
 ![LLM](https://img.shields.io/badge/LLM-any_OpenAI--compatible_API-8b5cf6)
 
 [**Quick start**](#-quick-start) · [**Architecture**](#-architecture) · [**Screenshots**](#-screenshots) ·
-[**Web app**](#-review-applications-in-the-web-app) · [**Model used**](#-model-used) · [**Evaluation**](#-evaluate-the-drafting-step)
+[**Web app**](#-review-applications-in-the-web-app) · [**Model used**](#-model-used) · [**Evaluation**](#-evaluate-the-drafting-step) · [**Design**](DESIGN.md)
 
 </div>
 
@@ -536,7 +536,7 @@ docs/screenshots/       images used in this README
 
 <div align="center">
 
-See [`CHANGELOG.md`](CHANGELOG.md) for what has changed and [`AI_LOG.md`](AI_LOG.md) for how AI tools were used.
+[`DESIGN.md`](DESIGN.md) explains the design and its limits · [`CHANGELOG.md`](CHANGELOG.md) lists what has changed · [`AI_LOG.md`](AI_LOG.md) records how AI tools were used.
 
 **The model drafts. A person decides.**
 

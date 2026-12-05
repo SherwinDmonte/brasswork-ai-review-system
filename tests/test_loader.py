@@ -1,3 +1,5 @@
+"""Tests for reading applications.jsonl: rejected lines, data issues and tolerant parsing."""
+
 import json
 from pathlib import Path
 

@@ -1,7 +1,7 @@
 """Deterministic detectors that flag an application for a person to read.
 
 These run on every application whether or not a model is used, and the model
-can never switch them off (see guardrails in Phase 6). They look for things a
+can never switch them off (see guardrails.py). They look for things a
 reviewer must see with their own eyes:
 
 * no usable description (empty, "N/A", emoji only);

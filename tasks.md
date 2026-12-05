@@ -391,11 +391,11 @@ Branch: `docs/final-docs`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 11.1 | `README.md` | Prerequisites, setup, env vars (Ollama / Groq / Gemini examples), pipeline usage (offline + model), web app, eval, tests, outputs description, model used, bonus section, recording link | W5 | 9.5 | `[INCOMPLETE]` |
-| 11.2 | `DESIGN.md` (≤ 2 pages) | How it works; what is sent to the model and why; what's left to a person; what it does not handle (e.g. free-text availability notes, capacity, identity beyond simple keys, non-English tagging quality) | W6 | 9.4 | `[INCOMPLETE]` |
-| 11.3 | `AI_LOG.md` | Honest disclosure of AI tools actually used (incl. Claude Code) — **the only place** AI tools are named; never in commits, PRs, credits or contributor docs. AI tools used and for what; ≥ 3 concrete cases where AI output was wrong or changed, and how it was noticed (to be **written from the owner's own notes** collected during development) | W7 | all | `[INCOMPLETE]` |
-| 11.4 | `CHANGELOG.md` | Entries for every merged PR; `0.1.0` and `1.0.0` sections | W2 | all | `[INCOMPLETE]` |
-| 11.5 | Code documentation | Module docstrings, comments on non-obvious rules (interview readiness) | Explainable code | all | `[INCOMPLETE]` |
+| 11.1 | `README.md` | Prerequisites, setup, env vars (Ollama / Groq / Gemini examples), pipeline usage (offline + model), web app, eval, tests, outputs description, model used, bonus section, recording link (slot ready; link added in Phase 12) | W5 | 9.5 | `[COMPLETED]` |
+| 11.2 | `DESIGN.md` (≤ 2 pages) | How it works; what is sent to the model and why; what's left to a person; what it does not handle (e.g. free-text availability notes, capacity, identity beyond simple keys, non-English tagging quality) | W6 | 9.4 | `[COMPLETED]` |
+| 11.3 | `AI_LOG.md` | Honest disclosure of AI tools actually used (incl. Claude Code) — **the only place** AI tools are named; never in commits, PRs, credits or contributor docs. AI tools used and for what; ≥ 3 concrete cases where AI output was wrong or changed, and how it was noticed (to be **written from the owner's own notes** collected during development) | W7 | all | `[COMPLETED]` |
+| 11.4 | `CHANGELOG.md` | Entries for every merged PR; `0.1.0` and `1.0.0` sections | W2 | all | `[COMPLETED]` |
+| 11.5 | Code documentation | Module docstrings, comments on non-obvious rules (interview readiness) | Explainable code | all | `[COMPLETED]` |
 
 ### Phase 12 — Final delivery
 

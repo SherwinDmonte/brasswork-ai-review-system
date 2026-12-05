@@ -1,3 +1,5 @@
+"""Tests for the offline drafter: tags with negation, evidence quotes and review flags."""
+
 import json
 import re
 from datetime import date

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Applications</h1>
+
+{% for problem in data.problems %}<p class="notice warn">{{ problem }}</p>{% endfor %}
+
+{% if not data.ready %}
+  <div class="notice warn">
+    <p><strong>No pipeline output to review yet</strong> in <code>{{ output_dir }}</code>.</p>
+    <p>Run the pipeline first, then reload this page:</p>
+    <pre>python -m brasswork --input data --output {{ output_dir }} --offline</pre>
+  </div>
+{% else %}
+<p class="muted">{{ data.items|length }} current applications · {{ decided }} with a staff decision ·
+  {{ data.items|length - decided }} undecided. Drafts are written by software and are only notes for you.</p>
+
+<form class="filters" method="get" action="{{ url_for('index') }}">
+  <label>Search <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="ID, name, email, text"></label>
+  <label>Area
+    <select name="area"><option value="">Any</option>
+      {% for a in data.all_areas() %}<option value="{{ a }}" {% if args.get('area') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select></label>
+  <label>Channel
+    <select name="channel"><option value="">Any</option>
+      {% for c in data.all_channels() %}<option value="{{ c }}" {% if args.get('channel') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select></label>
+  <label>Flagged to read closely
+    <select name="review">
+      <option value="">Any</option>
+      <option value="yes" {% if args.get('review') == 'yes' %}selected{% endif %}>Flagged</option>
+      <option value="no" {% if args.get('review') == 'no' %}selected{% endif %}>Not flagged</option>
+    </select></label>
+  <label>Rule checks
+    <select name="checks"><option value="">Any</option>
+      {% for k, v in check_filters.items() %}<option value="{{ k }}" {% if args.get('checks') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  <label>Decision
+    <select name="decision">
+      <option value="">Any</option>
+      <option value="undecided" {% if args.get('decision') == 'undecided' %}selected{% endif %}>Undecided</option>
+      {% for k, v in DECISIONS.items() %}<option value="{{ k }}" {% if args.get('decision') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  <label>Sort
+    <select name="sort">
+      {% for k, v in sorts.items() %}<option value="{{ k }}" {% if args.get('sort', 'submitted') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  <button type="submit">Apply</button>
+  <a href="{{ url_for('index') }}">Clear</a>
+</form>
+
+<p class="muted">Showing {{ items|length }} of {{ data.items|length }}.</p>
+<table class="list">
+  <thead><tr><th>Application</th><th>Name</th><th>Submitted</th><th>Channel</th><th>Areas</th>
+    <th>Rule checks</th><th>Flagged</th><th>Staff decision</th></tr></thead>
+  <tbody>
+  {% for item in items %}
+    {% set counts = item.rule_counts %}
+    {% set event = current.get(item.application_id) %}
+    <tr>
+      <td><a href="{{ url_for('detail', application_id=item.application_id) }}">{{ item.application_id }}</a></td>
+      <td>{{ item.name }}</td>
+      <td>{{ item.submitted_at }}</td>
+      <td>{{ item.channel }}</td>
+      <td>{{ item.requested_areas|join(', ') }}</td>
+      <td class="counts">
+        <span class="pill pass" title="pass">{{ counts.pass }} pass</span>
+        {% if counts.fail %}<span class="pill fail" title="fail">{{ counts.fail }} fail</span>{% endif %}
+        {% if counts.unclear %}<span class="pill unclear" title="unclear">{{ counts.unclear }} unclear</span>{% endif %}
+      </td>
+      <td>{% if item.needs_review %}<span class="pill flag">read closely</span>{% endif %}</td>
+      <td>{% if event %}<span class="decision {{ event.decision }}">{{ event.label }}</span>{% else %}<span class="muted">undecided</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">No applications match these filters.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

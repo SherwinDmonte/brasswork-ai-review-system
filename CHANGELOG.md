@@ -10,7 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Local model (bonus): evaluated `qwen2.5:3b-instruct` (Q4_K_M) through Ollama next to
   `gemini-2.5-flash` and the offline drafter; the evaluation label is now `local-<model>` or
   `hosted-<model>`, taken from the endpoint address.
-- `output/` now holds a full pipeline run with `gemini-2.5-flash`.
+- `output/` now holds a full pipeline run with `qwen/qwen3.8-27b` on Groq (batches of 5; all 205
+  drafts from the model).
+- Optional batched drafting, `--batch-size N` (pipeline and evaluation): up to N applications per
+  request; applications whose text the code flags are always sent alone; each answer is matched
+  by ref and checked against that applicant's own text; missing, duplicated or failed items are
+  retried alone. `run_log.json` records the requests made.
+- Evaluation results for `gemini-3.5-flash` (batches of 10) and `qwen/qwen3.8-27b` (batches of 5).
 - Review web app (`python -m webapp --output output`): list with search, filters and sorting;
   detail page with the application, rule results and the draft marked "AI DRAFT — not a decision";
   staff decisions (book an induction / ask for more information / decline with a reason) with
@@ -37,6 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `run_log.json` with counts, fallbacks, guardrail changes and draft timings.
 
 ### Fixed
+- Model requests send a plain `User-Agent`; Groq (behind Cloudflare) refused Python's default one
+  with HTTP 403.
 - HTML or script markup in the applicant's name, email, guardian or emergency contact is now
   reported as a data issue (so the draft asks a person to look), and an email containing
   `< > ( ) [ ] , ; : " \` is no longer accepted as valid. Before, `<script>` in a name and email

@@ -78,3 +78,18 @@
   issue (and therefore a review reason), the email check rejects `< > ( ) [ ] , ; : " \`, and
   tests cover both. The Gemini run was repeated so `output/` matches the fixed code.
 
+### 9. Free-tier limits and model names quoted from memory were wrong (Phase 9)
+- **What happened:** to get a full model run done in one day, the AI suggested options based on
+  what it remembered about free tiers. Several were out of date: `gemini-2.5-flash-lite` had been
+  retired (HTTP 404), `meta-llama/llama-4-scout-17b-16e-instruct` was no longer offered by Groq,
+  `gemini-3.5-flash` allows only 20 requests a day (not enough even for a batched run), and Groq
+  limits *output* tokens to 1,000 per minute for `qwen/qwen3.8-27b`, which its public page did not
+  show. The first batched Groq evaluation (10 per request) was refused as "request too large", and
+  the time estimates had to be doubled.
+- **How it was noticed:** each claim was checked against the real API before relying on it
+  (`/models` listing, one tiny request per model, the rate-limit headers, the full 429 message),
+  and the runs went to a scratch folder first, so no partial run reached `output/`.
+- **What changed:** the model and batch size were chosen from measured limits (batches of 5 stay
+  under the output limit), the README states the limits as observed on this account, and the
+  pipeline sends a plain `User-Agent` because Groq refused Python's default one.
+

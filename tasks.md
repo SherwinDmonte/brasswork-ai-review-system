@@ -357,8 +357,10 @@ Branch: `feature/local-model`
 | 9.1 | Pull and run local model | e.g. `ollama pull qwen2.5:3b-instruct`; record exact tag, params, quantisation (`ollama show`), Ollama version | Local endpoint ready | 6.8 | `[COMPLETED]` |
 | 9.2 | Record hardware | CPU, GPU, RAM (from system info) | README facts | — | `[COMPLETED]` |
 | 9.3 | Eval: local vs hosted vs offline | Run `evaluate.py` with labels `offline`, `local-<model>`, `hosted-<model>` | Comparison table in `eval.md` | 7.7, 9.1 | `[COMPLETED]` |
-| 9.4 | Full pipeline run with a model | Run on `data/` with chosen model; commit outputs in `output/` | W8 met | 9.1 | `[INCOMPLETE]` |
+| 9.4 | Full pipeline run with a model | Run on `data/` with chosen model; commit outputs in `output/` | W8 met | 9.1 | `[COMPLETED]` |
 | 9.5 | Bonus section in README | Model name/params/quant, runtime+version, hardware, time per draft, comparison numbers copied from generated `eval.md` | Bonus documented | 9.3 | `[COMPLETED]` |
+| 9.6 | Batched drafting (added) | `--batch-size N` for pipeline and evaluation; flagged applications always sent alone; per-ref matching and per-applicant guardrails; missing/failed items retried alone; request counts in `run_log.json`; tests | Full model run fits free-tier limits | 6.5, 7.1 | `[COMPLETED]` |
+| 9.7 | Final model run (added) | Gemini quotas exhausted; Groq `qwen/qwen3.8-27b`, batches of 5, evaluated with the same setup; run to scratch, copied to `output/` only with 0 fallbacks | `output/` from a model | 9.6 | `[COMPLETED]` |
 
 ### Phase 10 — Testing and quality hardening
 

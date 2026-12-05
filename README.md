@@ -98,6 +98,15 @@ Examples (all have free options):
 Optional: `LLM_REQUESTS_PER_MINUTE` paces requests to stay under a free-tier rate limit (e.g. `8`);
 `LLM_TIMEOUT` (seconds, default 60) and `LLM_MAX_RETRIES` (default 4).
 
+Optional batching: `--batch-size 10` puts up to 10 applications in one request, so a free-tier
+daily request limit lasts about four times longer (the 205 applications take about 45 requests
+instead of 205). Applications whose text the code flags (instructions to the model or reviewer,
+HTML/script, no readable words, another language, sensitive topics, questions) are always sent
+alone, so they can never influence another applicant's draft. Each batched answer is matched back
+by a short ref (`A1`…`A10`; application IDs are not sent) and checked against that applicant's own
+text; an applicant missing from the answer, or in a failed batch, is retried alone before falling
+back. The default `--batch-size 1` sends one application per request.
+
 How model drafting behaves:
 
 - Only the applicant's `experience` and `project_idea`, the requested areas and the pass/fail/unclear
@@ -114,19 +123,41 @@ How model drafting behaves:
 
 ## Model used
 
-The committed `output/` was drafted with **`gemini-2.5-flash`** through Google's OpenAI-compatible
-endpoint (free tier, temperature 0, JSON mode), paced at 8 requests per minute. Results on the
-labelled sample, copied from [`output/eval.md`](output/eval.md) (30 samples × 3 runs each):
+The committed `output/` was drafted with **`qwen/qwen3.8-27b` on Groq's free tier**
+(OpenAI-compatible endpoint `https://api.groq.com/openai/v1`, temperature 0, JSON mode) with
+`--batch-size 5`: 190 applications in 38 requests of five, and the 15 applications whose text the
+code flags sent alone. All 205 drafts came from the model (no fallbacks, no retries); see
+`output/run_log.json`. To reproduce, set the three `LLM_*` variables for Groq, then:
+
+```bash
+LLM_MODEL=qwen/qwen3.8-27b LLM_REQUESTS_PER_MINUTE=1.2 python -m brasswork --input data --output output --batch-size 5
+```
+
+Why this setup: Gemini's free daily quotas ran out (`gemini-2.5-flash` during the second full run;
+`gemini-3.5-flash` allows only 20 requests per day, fewer than even a batched run needs), and Groq's free tier for this model allows 8,000
+tokens and only 1,000 *output* tokens per minute and about 200,000 tokens per day. Batches of five
+keep each request under the output limit and the whole run (about 87,000 tokens) within the daily
+limit. The output limit, not the model, sets the pace: the run took about 50 minutes.
+
+Results on the labelled sample, copied from [`output/eval.md`](output/eval.md) (30 samples × 3 runs
+each):
 
 | Configuration | Tag micro F1 | Exact tag match | needs_review accuracy | needs_review recall | Median time/draft |
 |---|---|---|---|---|---|
-| `gemini-2.5-flash` (hosted) | 92.0% | 75.6% | 100.0% | 100.0% | 7.59 s |
-| `qwen2.5:3b-instruct` (local) | 82.2% | 71.1% | 70.0% | 100.0% | 14.87 s |
+| **`qwen/qwen3.8-27b`, Groq, batches of 5 (used for `output/`)** | 97.7% | 93.3% | 100.0% | 100.0% | 10.08 s* |
+| `gemini-3.5-flash`, batches of 10 | 98.4% | 95.6% | 100.0% | 100.0% | 2.46 s |
+| `gemini-2.5-flash`, one per request | 92.0% | 75.6% | 100.0% | 100.0% | 7.59 s |
+| `qwen2.5:3b-instruct`, local, one per request | 82.2% | 71.1% | 70.0% | 100.0% | 14.87 s |
 | offline drafter | 100.0% | 100.0% | 100.0% | 100.0% | 0.25 ms |
 
+\* Mostly waiting for Groq's per-minute output limit; a single request takes about half a second.
+
 The offline drafter's score is optimistic: its keyword rules were written with this sample in
-view. Gemini's main error is adding `electronics` where the staff member did not (16 of 90 drafts);
-it never missed a tag the staff member gave.
+view. The two models used in batches score higher than `gemini-2.5-flash` used one at a time, but
+they are also newer and larger models, so this does not show that batching itself helps. Every
+model's typical mistake is adding a plausible extra tag (`repair` for someone who repairs radios,
+`electronics` for "pair my code with hardware"); none missed an application the staff member
+flagged.
 
 ## Bonus: local model
 
@@ -151,7 +182,8 @@ python scripts/evaluate.py   # saved as local-qwen2.5-3b-instruct
 | Time per draft | median 14.87 s, mean 15.56 s, 95th percentile 21.96 s, max 33.45 s (90 drafts; a hosted-model pipeline run was in progress on the same laptop, mostly waiting on the network) |
 | Fallbacks | 0 of 90 |
 
-Compared with the hosted model (same 30 samples × 3 runs, numbers from `output/eval.md`):
+Compared with the hosted `gemini-2.5-flash`, also one application per request (same 30 samples × 3
+runs, numbers from `output/eval.md`):
 
 - **Tags:** micro F1 82.2% vs 92.0%. The local model misses tags more often (e.g. one of two areas
   in "I've done some MIG welding … I fix friends' broken gadgets"), and adds `software` where the
@@ -164,7 +196,7 @@ Compared with the hosted model (same 30 samples × 3 runs, numbers from `output/
 - **Speed and cost:** about twice as slow per draft on this laptop, but free, private (nothing
   leaves the computer) and not limited by a daily quota.
 
-For this data the hosted model is the better drafter; the local model is a usable fallback when
+For this data the hosted models are better drafters; the local model is a usable fallback when
 the network or the quota is not available.
 
 ## Output files

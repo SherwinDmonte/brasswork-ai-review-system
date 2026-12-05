@@ -34,3 +34,9 @@ def write_jsonl(path: Path, records: Iterable[Mapping[str, object]]) -> int:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             count += 1
     return count
+
+
+def write_json(path: Path, value: object) -> None:
+    """Write one JSON document, pretty-printed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

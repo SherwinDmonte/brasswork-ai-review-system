@@ -21,6 +21,34 @@ def _iso_date(value: str) -> date:
         raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}") from None
 
 
+def _model_client():
+    """A ChatClient from LLM_* settings (environment, then a local .env), or None with a message."""
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(override=False)  # real environment variables win over .env
+    except ImportError:
+        pass
+    from brasswork.drafting.llm_client import ChatClient, LLMSettings
+
+    settings = LLMSettings.from_env()
+    problems = settings.problems()
+    if problems:
+        print("error: cannot draft with a language model: " + "; ".join(problems) + ".", file=sys.stderr)
+        print("Set LLM_BASE_URL, LLM_MODEL and LLM_API_KEY (see .env.example), "
+              "or add --offline to draft without a model.", file=sys.stderr)
+        return None
+    return ChatClient(settings)
+
+
+def _progress(done: int, total: int, outcome) -> None:
+    if outcome.error:
+        print(f"  [{done}/{total}] {outcome.draft['application_id']}: fell back to offline ({outcome.error[:120]})",
+              file=sys.stderr)
+    elif done % 10 == 0 or done == total:
+        print(f"  [{done}/{total}] drafted", file=sys.stderr)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m brasswork",
@@ -63,8 +91,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: input folder not found: {args.input}", file=sys.stderr)
         return 2
 
+    client, model_name = None, ""
+    if not args.offline:
+        client = _model_client()
+        if client is None:
+            return 2
+        model_name = client.settings.model
+        print(f"Drafting with model {model_name} at {client.settings.base_url}", file=sys.stderr)
+
     try:
-        summary = run_pipeline(args.input, args.output, offline=args.offline, as_of=args.as_of)
+        summary = run_pipeline(
+            args.input, args.output, offline=args.offline, as_of=args.as_of,
+            client=client, model_name=model_name, progress=None if args.offline else _progress,
+        )
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -82,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
             f"{counts.get('unclear', 0)} unclear."
         )
     print(f"Drafts: {summary.drafted} written, {summary.needs_review} flagged for a person to read.")
+    if summary.fallbacks:
+        print(f"warning: {summary.fallbacks} draft(s) fell back to offline drafting; see run_log.json",
+              file=sys.stderr)
     for path in summary.files_written:
         print(f"  wrote {path}")
     return 0

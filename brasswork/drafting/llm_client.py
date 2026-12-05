@@ -28,6 +28,9 @@ import urllib.request
 from dataclasses import dataclass
 
 
+USER_AGENT = "brasswork-review/1.0"
+
+
 class LLMError(Exception):
     """The model could not be reached or did not give a usable answer."""
 
@@ -100,7 +103,10 @@ class ChatClient:
         request = urllib.request.Request(
             self.settings.base_url + "/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            # A plain client name: some providers (Groq, behind Cloudflare) refuse Python's default
+            # "Python-urllib/x.y" User-Agent with HTTP 403 (error 1010).
+            headers={"Content-Type": "application/json", "Accept": "application/json",
+                     "User-Agent": USER_AGENT},
             method="POST",
         )
         if self.settings.api_key:

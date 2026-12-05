@@ -298,3 +298,9 @@ def test_env_file_is_read_only_from_the_given_folder(tmp_path, monkeypatch, real
     assert os.environ["LLM_MODEL"] == "from-file"
     assert os.environ["LLM_BASE_URL"] == "http://real-env/v1"  # real environment wins
     monkeypatch.delenv("LLM_MODEL")
+
+
+def test_requests_send_a_plain_user_agent() -> None:
+    with FakeLLMServer() as server:
+        ChatClient(settings(server.base_url)).complete([{"role": "user", "content": "hi"}])
+    assert server.requests[0]["headers"]["User-Agent"] == "brasswork-review/1.0"

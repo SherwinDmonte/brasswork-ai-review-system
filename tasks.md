@@ -323,14 +323,14 @@ Branch: `feature/evaluation`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 7.1 | Runner | `python scripts/evaluate.py --sample data/labelled_sample.jsonl --output output --runs 3 [--offline] [--label NAME]`; reuses the **same** drafting code path as the pipeline | Fair measurement | 6.5 | `[INCOMPLETE]` |
-| 7.2 | Tag agreement metrics | Micro & macro precision/recall/F1, exact-set match rate, per-tag table, Jaccard | Tag quality numbers | 7.1 | `[INCOMPLETE]` |
-| 7.3 | Needs-review agreement | Accuracy, precision, recall, confusion matrix | Flag quality numbers | 7.1 | `[INCOMPLETE]` |
-| 7.4 | Failure cases | Table of samples where tags or flag differ: expected vs got, plus the text | "Which cases go wrong" | 7.2, 7.3 | `[INCOMPLETE]` |
-| 7.5 | Run-to-run variability | N runs: per-sample tag-set agreement, flag flip rate, metric mean/std/min/max across runs | "How much results change" | 7.1 | `[INCOMPLETE]` |
-| 7.6 | Latency | Per-draft wall time: mean, median, p95, min, max; fallbacks counted | "How long a draft takes" | 7.1 | `[INCOMPLETE]` |
-| 7.7 | Multi-config comparison | Each run saves `output/eval_results/<label>.json`; `eval.md` is regenerated from all saved results (offline vs local vs hosted table) — no typed numbers | Bonus comparison from script | 7.2–7.6 | `[INCOMPLETE]` |
-| 7.8 | Tests | Metric functions on hand-made cases | Correct maths | 7.2–7.6 | `[INCOMPLETE]` |
+| 7.1 | Runner | `python scripts/evaluate.py --sample data/labelled_sample.jsonl --output output --runs 3 [--offline] [--label NAME]`; reuses the **same** drafting code path as the pipeline | Fair measurement | 6.5 | `[COMPLETED]` |
+| 7.2 | Tag agreement metrics | Micro & macro precision/recall/F1, exact-set match rate, per-tag table, Jaccard | Tag quality numbers | 7.1 | `[COMPLETED]` |
+| 7.3 | Needs-review agreement | Accuracy, precision, recall, confusion matrix | Flag quality numbers | 7.1 | `[COMPLETED]` |
+| 7.4 | Failure cases | Table of samples where tags or flag differ: expected vs got, plus the text | "Which cases go wrong" | 7.2, 7.3 | `[COMPLETED]` |
+| 7.5 | Run-to-run variability | N runs: per-sample tag-set agreement, flag flip rate, metric mean/std/min/max across runs | "How much results change" | 7.1 | `[COMPLETED]` |
+| 7.6 | Latency | Per-draft wall time: mean, median, p95, min, max; fallbacks counted | "How long a draft takes" | 7.1 | `[COMPLETED]` |
+| 7.7 | Multi-config comparison | Each run saves `output/eval_results/<label>.json`; `eval.md` is regenerated from all saved results (offline vs local vs hosted table) — no typed numbers | Bonus comparison from script | 7.2–7.6 | `[COMPLETED]` |
+| 7.8 | Tests | Metric functions on hand-made cases | Correct maths | 7.2–7.6 | `[COMPLETED]` |
 
 ### Phase 8 — Review web application, database and decision history
 

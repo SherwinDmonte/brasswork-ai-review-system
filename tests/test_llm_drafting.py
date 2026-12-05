@@ -282,7 +282,7 @@ def test_missing_model_settings_is_a_clear_error(tmp_path, monkeypatch) -> None:
 # --------------------------------------------------------------------------- .env loading
 
 
-def test_env_file_is_read_only_from_the_given_folder(tmp_path, monkeypatch) -> None:
+def test_env_file_is_read_only_from_the_given_folder(tmp_path, monkeypatch, real_dotenv) -> None:
     import os
 
     from brasswork.envfile import load_env_file

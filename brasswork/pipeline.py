@@ -12,8 +12,9 @@ from pathlib import Path
 
 from brasswork import config
 from brasswork.areas import AreasConfig, AreasError, load_areas
-from brasswork.dedupe import dedupe, note_readable_copies
-from brasswork.io_utils import write_csv
+from brasswork.dedupe import dedupe, note_readable_copies, shared_contacts
+from brasswork.drafting.drafter import context_for, draft_all
+from brasswork.io_utils import write_csv, write_jsonl
 from brasswork.loader import LoadResult, load_applications
 from brasswork.rules import check_all, summarize
 
@@ -29,6 +30,8 @@ class PipelineSummary:
     superseded: int = 0
     current: int = 0
     rule_counts: dict[str, int] = field(default_factory=dict)
+    drafted: int = 0
+    needs_review: int = 0
     warnings: list[str] = field(default_factory=list)
     files_written: list[Path] = field(default_factory=list)
 
@@ -58,6 +61,16 @@ def run_pipeline(
 
     deduped = dedupe(loaded.applications, areas.slot_timezone)
     rule_results = check_all(deduped.current, areas)
+
+    results_by_app: dict[str, list] = {}
+    for result in rule_results:
+        results_by_app.setdefault(result.application_id, []).append(result)
+    linked = shared_contacts(deduped.current)
+    contexts = [
+        context_for(app, results_by_app.get(app.application_id, []), areas, linked.get(app.application_id))
+        for app in deduped.current
+    ]
+    drafts = draft_all(contexts, offline=True)  # language-model drafting arrives in Phase 6
     rejections = note_readable_copies(loaded.rejections, loaded.applications) + deduped.duplicates
     rejections.sort(key=lambda r: r.line_number)
 
@@ -67,8 +80,12 @@ def run_pipeline(
         superseded=len(deduped.superseded),
         current=len(deduped.current),
         rule_counts=summarize(rule_results),
+        drafted=len(drafts),
+        needs_review=sum(1 for d in drafts if d["needs_review"]),
         warnings=list(areas.warnings),
     )
+    if not offline:
+        summary.warnings.append("language-model drafting is not available yet; drafted offline")
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -83,5 +100,22 @@ def run_pipeline(
     rule_checks_path = output_dir / config.RULE_CHECKS_FILE
     write_csv(rule_checks_path, config.RULE_CHECKS_COLUMNS, (r.as_row() for r in rule_results))
     summary.files_written.append(rule_checks_path)
+
+    drafts_path = output_dir / config.DRAFTS_FILE
+    write_jsonl(drafts_path, drafts)
+    summary.files_written.append(drafts_path)
+
+    current_path = output_dir / config.CURRENT_APPLICATIONS_FILE
+    write_jsonl(current_path, (
+        {
+            "application_id": app.application_id,
+            "line_number": app.line_number,
+            "supersedes": app.supersedes,
+            "data_issues": app.data_issues,
+            "application": app.raw,
+        }
+        for app in deduped.current
+    ))
+    summary.files_written.append(current_path)
 
     return summary

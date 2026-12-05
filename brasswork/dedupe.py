@@ -227,3 +227,33 @@ def dedupe(applications: list[Application], default_tz: str) -> DedupeResult:
     order = {app.application_id: app.line_number for app in unique}
     result.superseded.sort(key=lambda pair: order[pair[0]])
     return result
+
+
+# --------------------------------------------------------------------------- linked applicants
+
+
+def shared_contacts(current: list[Application]) -> dict[str, list[str]]:
+    """Notes for current applications that share an email or phone with another person.
+
+    After dedupe these are different people (e.g. siblings using a parent's email).
+    That is legitimate, but a reviewer should see the applications together.
+    """
+    owners: dict[tuple[str, str], list[str]] = {}
+    for app in current:
+        for kind, key in (("email", normalize_email(app.applicant.get("email"))),
+                          ("phone", normalize_phone(app.applicant.get("phone")))):
+            if key:
+                owners.setdefault((kind, key), []).append(app.application_id)
+
+    notes: dict[str, list[str]] = {}
+    for (kind, _), ids in owners.items():
+        if len(ids) < 2:
+            continue
+        for app_id in ids:
+            others = [other for other in ids if other != app_id]
+            notes.setdefault(app_id, []).append(
+                f"Shares an {kind} address with {', '.join(others)} (a different applicant). Related applications?"
+                if kind == "email" else
+                f"Shares a phone number with {', '.join(others)} (a different applicant). Related applications?"
+            )
+    return notes

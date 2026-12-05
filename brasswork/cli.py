@@ -75,6 +75,12 @@ def main(argv: list[str] | None = None) -> int:
         f"Read {summary.total_lines} lines: {summary.current} current applications, "
         f"{summary.rejected} rejected, {summary.superseded} superseded."
     )
+    counts = summary.rule_counts
+    if counts:
+        print(
+            f"Rule checks: {counts.get('pass', 0)} pass, {counts.get('fail', 0)} fail, "
+            f"{counts.get('unclear', 0)} unclear."
+        )
     for path in summary.files_written:
         print(f"  wrote {path}")
     return 0

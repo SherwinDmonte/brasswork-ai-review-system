@@ -57,3 +57,4 @@ Files written so far:
 |---|---|
 | `rejected.csv` | `line_number, application_id, reason` — lines that can't be used (line numbers count from 1) |
 | `superseded.csv` | `application_id, replaced_by` — earlier submissions from someone who applied again |
+| `rule_checks.csv` | `application_id, area_id, check, result, detail` — one row per requested area for each of `area_open`, `age`, `induction`, `availability` (closed or unknown areas: `area_open` only); `result` is `pass`, `fail` or `unclear` |

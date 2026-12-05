@@ -29,3 +29,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - When a repeat applicant's submissions include an unreadable `submitted_at` or one without a time
   zone offset, the current application gets a data issue saying which submission is latest is
   uncertain.
+- Rule checks in code, written to `rule_checks.csv` for every requested area: `area_open`, `age`
+  (minimum age, named guardian, stated-age conflicts), `induction` (12-month validity) and
+  `availability` (at least 60 minutes of overlap after time-zone conversion, DST-correct, windows
+  crossing midnight). Closed or unknown areas get only their `area_open` row. Results are `pass`,
+  `fail` or `unclear`, each with a plain-language detail.
+- Rejected lines whose `application_id` also belongs to a readable line now say so (line 156 in
+  the provided data is a truncated copy of line 132).

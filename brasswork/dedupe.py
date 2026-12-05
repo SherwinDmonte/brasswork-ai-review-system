@@ -79,6 +79,29 @@ def drop_duplicate_ids(applications: list[Application]) -> tuple[list[Applicatio
     return kept, rejected
 
 
+def note_readable_copies(rejections: list[Rejection], applications: list[Application]) -> list[Rejection]:
+    """Point rejected lines at a readable line with the same application_id, if any.
+
+    In the provided data, line 156 is a truncated copy of line 132. Rejecting it is
+    right, but without this note a reader of rejected.csv would think the
+    application was lost.
+    """
+    first_line = {}
+    for app in applications:
+        first_line.setdefault(app.application_id, app.line_number)
+    noted: list[Rejection] = []
+    for rejection in rejections:
+        line = first_line.get(rejection.application_id)
+        if line is not None and line != rejection.line_number and "duplicate application_id" not in rejection.reason:
+            rejection = Rejection(
+                rejection.line_number,
+                rejection.application_id,
+                f"{rejection.reason}; a readable line with this application_id is kept (line {line})",
+            )
+        noted.append(rejection)
+    return noted
+
+
 # --------------------------------------------------------------------------- step 2
 
 

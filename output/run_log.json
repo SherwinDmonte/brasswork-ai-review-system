@@ -1,0 +1,27 @@
+{
+  "mode": "llm",
+  "model": "qwen/qwen3.8-27b",
+  "base_url": "https://api.groq.com/openai/v1",
+  "drafts": 205,
+  "batch_size": 5,
+  "requests": {
+    "single": 15,
+    "batched": 38,
+    "drafts_from_batches": 190,
+    "retried_alone": 0
+  },
+  "drafted_by": {
+    "llm": 205
+  },
+  "fallbacks": [],
+  "guardrail_changes": {
+    "model tags and summary discarded: no readable applicant text": 3,
+    "dropped a review_reasons item containing decision language": 1
+  },
+  "seconds_per_model_draft": {
+    "count": 205,
+    "mean": 14.528,
+    "median": 10.056,
+    "max": 224.662
+  }
+}

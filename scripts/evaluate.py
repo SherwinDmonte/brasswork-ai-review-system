@@ -33,6 +33,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--runs", type=int, default=3, help="times to draft each sample (default: 3)")
     parser.add_argument("--offline", action="store_true", help="evaluate the offline drafter (no network)")
     parser.add_argument("--label", help="name for this configuration (default: offline or llm-<model>)")
+    parser.add_argument("--batch-size", type=int, default=1,
+                        help="with a model: up to N samples per request, flagged ones alone (default: 1)")
     parser.add_argument("--render-only", action="store_true",
                         help="only rebuild eval.md from saved results")
     return parser
@@ -61,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
             print("error: no usable samples", file=sys.stderr)
             return 2
 
-        client, model_name = None, ""
+        client, model_name, base_url = None, "", ""
         if not args.offline:
             load_env_file(Path.cwd())
             from brasswork.drafting.llm_client import ChatClient, LLMSettings
@@ -71,12 +73,18 @@ def main(argv: list[str] | None = None) -> int:
                 print("error: " + "; ".join(settings.problems())
                       + ". Set the LLM_* variables or use --offline.", file=sys.stderr)
                 return 2
-            client, model_name = ChatClient(settings), settings.model
+            client, model_name, base_url = ChatClient(settings), settings.model, settings.base_url
 
-        label = args.label or evaluation.default_label(args.offline, model_name)
+        if not 1 <= args.batch_size <= 20:
+            print("error: --batch-size must be between 1 and 20", file=sys.stderr)
+            return 2
+        label = args.label or evaluation.default_label(args.offline, model_name, base_url)
+        if args.batch_size > 1 and not args.offline and not args.label:
+            label += f"-batch{args.batch_size}"
         print(f"Evaluating '{label}': {len(samples)} samples x {args.runs} runs", file=sys.stderr)
         result = evaluation.evaluate(samples, args.runs, args.offline, client, model_name,
-                                     progress=None if args.offline else _progress)
+                                     progress=None if args.offline else _progress,
+                                     batch_size=args.batch_size)
         saved = evaluation.save_result(args.output, label, result)
         print(f"  saved {saved}")
 

@@ -6,7 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
+The pipeline works end to end in offline mode.
+
 ### Added
+- Offline drafting of a reviewer note for every current application, written to `drafts.jsonl`
+  with the required fields; `drafted_by` is `offline` and `model` is empty.
+- Keyword tagger with clause-level negation ("I don't want to do woodwork") and "only want"
+  handling, restricted to the allowed tags, with evidence quoted exactly from the source field.
+- Deterministic "needs a person" detectors: empty or placeholder text, non-English text, prompt
+  injection, health / criminal-record / money disclosures, someone writing for the applicant,
+  questions for staff, HTML or script markup, long or repetitive text.
+- Review reasons and questions for staff from rule results (except a missing induction, which is
+  the normal route) and data issues; suggested areas; a one-to-two sentence summary.
+- Questions for staff when two different current applicants share an email or phone.
+- `current_applications.jsonl` (extra output) for the review app.
+- Tests: no network access in offline mode, deterministic output, and a second dataset in the same
+  format with different areas, time zone and reference date.
 - Project plan in `tasks.md`.
 - Repository scaffolding: package skeleton (`brasswork/`, `webapp/`, `scripts/`, `tests/`),
   `requirements.txt`, `requirements-dev.txt`, `.gitignore`, `.gitattributes`, `.env.example`.

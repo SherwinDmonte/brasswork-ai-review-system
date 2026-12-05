@@ -149,6 +149,9 @@ All to be recorded in `DESIGN.md` (and in code comments where relevant).
 18. **Stated age** is accepted if it matches the age on `as_of` *or* on the submission date (a birthday in between is not a contradiction).
 19. **Requested area IDs** match exactly, then case-insensitively (`wood` → `WOOD`, noted in the detail); an area requested twice gets one set of rows. An area with no `status` → `area_open = unclear` and no further rows.
 20. **Availability:** windows and slots are placed on real dates in the week of `as_of` (DST-correct), slots also in the neighbouring weeks to catch day/week roll-over; an unreadable window turns a would-be `fail` into `unclear` (it might have matched).
+21. **A failed induction check is not a review reason.** It only means "no valid induction yet", which is the normal route (staff book one); 178 of 240 open-area requests are in that state. Other non-`pass` rule results and every data issue are review reasons.
+22. **Shared contacts between different current applicants** (siblings using a parent's email) give a question for staff on both drafts, not a review flag.
+23. **Offline tagger honesty:** its keyword lists were written with `labelled_sample.jsonl` in view, so its score on that sample is optimistic and must be reported as such in `eval.md` and `DESIGN.md`.
 
 ---
 
@@ -284,17 +287,17 @@ Branch: `feature/offline-drafting`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 5.1 | Review-trigger detectors (`triggers.py`) | Empty/placeholder/emoji-only text; non-English/non-Latin script; prompt-injection patterns ("ignore … instructions", "pre-approved", "system:", "note from staff"); sensitive disclosures (health/medical, criminal record, financial hardship, someone else writing); very long / repetitive text; HTML/script/links; rule results with `fail`/`unclear`; data issues; free-text mention of closed/unrequested area | Deterministic `review_reasons` | 4.6 | `[INCOMPLETE]` |
-| 5.2 | Keyword tagger with negation | Phrase lists per tag (incl. CAD/print → 3d_printing, weld/fabrication/knives → metalwork, solder/Arduino/radio → electronics, programmer/Python/code → software, fix/repair → repair, sew/knit/embroidery → textiles, carpentry/shelves/furniture → woodworking, engraving/laser → laser_cutting); clause-level negation ("don't want", "not", "only want", "day job, so here I only…") | S25/S26 handled | 5.1 | `[INCOMPLETE]` |
-| 5.3 | Evidence extraction | Quote the exact sentence/phrase that triggered each tag, verified as substring of the field | F9 met | 5.2 | `[INCOMPLETE]` |
-| 5.4 | Summary, suggested areas, questions | Template summary (no decision words); suggested areas = requested **open** areas with reason (rule-based); questions from rule failures/unclears (e.g. "Applicant is 17 with no guardian named — ask for guardian details?") | Useful reviewer note | 5.1–5.3 | `[INCOMPLETE]` |
-| 5.5 | Draft schema + writer | Exactly the 10 fields; `drafted_by: "offline"`, `model: ""`; one line per current application | F7 met offline | 5.4 | `[INCOMPLETE]` |
-| 5.6 | CLI orchestration | `python -m brasswork --input data --output output [--offline] [--as-of]`; creates output dir; writes all files (+ `current_applications.jsonl`); prints a run summary; exit code 0 even with bad lines; non-zero only if input folder/areas file unusable | F1, F11 | 5.5 | `[INCOMPLETE]` |
-| 5.7 | No-network guarantee test | Test patches `socket.socket.connect`/`create_connection` to raise, runs the full offline pipeline with no env vars | F11 proven | 5.6 | `[INCOMPLETE]` |
-| 5.8 | Integration test on provided data | Asserts counts (rejected / superseded / current), every current app has a draft, rule rows per area follow the closed/unknown rule, tags subset of allowed | End-to-end verified | 5.6 | `[INCOMPLETE]` |
-| 5.9 | Second-dataset robustness test | Synthetic fixture folder in same format (different areas, IDs, `as_of`, time zones, broken lines) | Works on unseen data | 5.6 | `[INCOMPLETE]` |
-| 5.10 | README (offline run) + CHANGELOG `0.1` entry | Clean-machine setup: venv, `pip install -r requirements.txt`, run command | v0.1 runnable from README alone | 5.6 | `[INCOMPLETE]` |
-| 5.11 | Merge PR, tag **`v0.1`**, push tag | Verify by fresh clone + checkout `v0.1` + follow README | W3 (v0.1) met | 5.1–5.10 | `[INCOMPLETE]` |
+| 5.1 | Review-trigger detectors (`triggers.py`) | Empty/placeholder/emoji-only text; non-English/non-Latin script; prompt-injection patterns ("ignore … instructions", "pre-approved", "system:", "note from staff"); sensitive disclosures (health/medical, criminal record, financial hardship, someone else writing); very long / repetitive text; HTML/script/links; rule results with `fail`/`unclear`; data issues; free-text mention of closed/unrequested area | Deterministic `review_reasons` | 4.6 | `[COMPLETED]` |
+| 5.2 | Keyword tagger with negation | Phrase lists per tag (incl. CAD/print → 3d_printing, weld/fabrication/knives → metalwork, solder/Arduino/radio → electronics, programmer/Python/code → software, fix/repair → repair, sew/knit/embroidery → textiles, carpentry/shelves/furniture → woodworking, engraving/laser → laser_cutting); clause-level negation ("don't want", "not", "only want", "day job, so here I only…") | S25/S26 handled | 5.1 | `[COMPLETED]` |
+| 5.3 | Evidence extraction | Quote the exact sentence/phrase that triggered each tag, verified as substring of the field | F9 met | 5.2 | `[COMPLETED]` |
+| 5.4 | Summary, suggested areas, questions | Template summary (no decision words); suggested areas = requested **open** areas with reason (rule-based); questions from rule failures/unclears (e.g. "Applicant is 17 with no guardian named — ask for guardian details?") | Useful reviewer note | 5.1–5.3 | `[COMPLETED]` |
+| 5.5 | Draft schema + writer | Exactly the 10 fields; `drafted_by: "offline"`, `model: ""`; one line per current application | F7 met offline | 5.4 | `[COMPLETED]` |
+| 5.6 | CLI orchestration | `python -m brasswork --input data --output output [--offline] [--as-of]`; creates output dir; writes all files (+ `current_applications.jsonl`); prints a run summary; exit code 0 even with bad lines; non-zero only if input folder/areas file unusable | F1, F11 | 5.5 | `[COMPLETED]` |
+| 5.7 | No-network guarantee test | Test patches `socket.socket.connect`/`create_connection` to raise, runs the full offline pipeline with no env vars | F11 proven | 5.6 | `[COMPLETED]` |
+| 5.8 | Integration test on provided data | Asserts counts (rejected / superseded / current), every current app has a draft, rule rows per area follow the closed/unknown rule, tags subset of allowed | End-to-end verified | 5.6 | `[COMPLETED]` |
+| 5.9 | Second-dataset robustness test | Synthetic fixture folder in same format (different areas, IDs, `as_of`, time zones, broken lines) | Works on unseen data | 5.6 | `[COMPLETED]` |
+| 5.10 | README (offline run) + CHANGELOG `0.1` entry | Clean-machine setup: venv, `pip install -r requirements.txt`, run command | v0.1 runnable from README alone | 5.6 | `[COMPLETED]` |
+| 5.11 | Merge PR, tag **`v0.1`**, push tag | Verify by fresh clone + checkout `v0.1` + follow README | W3 (v0.1) met | 5.1–5.10 | `[IN PROGRESS]` |
 
 ### Phase 6 — LLM integration
 

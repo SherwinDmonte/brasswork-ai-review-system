@@ -354,11 +354,11 @@ Branch: `feature/local-model`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 9.1 | Pull and run local model | e.g. `ollama pull qwen2.5:3b-instruct`; record exact tag, params, quantisation (`ollama show`), Ollama version | Local endpoint ready | 6.8 | `[INCOMPLETE]` |
-| 9.2 | Record hardware | CPU, GPU, RAM (from system info) | README facts | — | `[INCOMPLETE]` |
-| 9.3 | Eval: local vs hosted vs offline | Run `evaluate.py` with labels `offline`, `local-<model>`, `hosted-<model>` | Comparison table in `eval.md` | 7.7, 9.1 | `[INCOMPLETE]` |
+| 9.1 | Pull and run local model | e.g. `ollama pull qwen2.5:3b-instruct`; record exact tag, params, quantisation (`ollama show`), Ollama version | Local endpoint ready | 6.8 | `[COMPLETED]` |
+| 9.2 | Record hardware | CPU, GPU, RAM (from system info) | README facts | — | `[COMPLETED]` |
+| 9.3 | Eval: local vs hosted vs offline | Run `evaluate.py` with labels `offline`, `local-<model>`, `hosted-<model>` | Comparison table in `eval.md` | 7.7, 9.1 | `[COMPLETED]` |
 | 9.4 | Full pipeline run with a model | Run on `data/` with chosen model; commit outputs in `output/` | W8 met | 9.1 | `[INCOMPLETE]` |
-| 9.5 | Bonus section in README | Model name/params/quant, runtime+version, hardware, time per draft, comparison numbers copied from generated `eval.md` | Bonus documented | 9.3 | `[INCOMPLETE]` |
+| 9.5 | Bonus section in README | Model name/params/quant, runtime+version, hardware, time per draft, comparison numbers copied from generated `eval.md` | Bonus documented | 9.3 | `[COMPLETED]` |
 
 ### Phase 10 — Testing and quality hardening
 

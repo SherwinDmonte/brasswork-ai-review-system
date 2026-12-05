@@ -6,8 +6,8 @@ v1.0) gives staff a small local web app where they read the draft and make the d
 
 > **The model drafts. A person decides.** Nothing in this tool decides anything about an applicant.
 
-**Status:** `v0.1` — the pipeline works end to end in offline mode. Language-model drafting, the
-review web app and the evaluation script follow. See [`tasks.md`](tasks.md) for the plan and
+**Status:** the pipeline works end to end offline (`v0.1`) and with a language model. The review
+web app and the evaluation script follow. See [`tasks.md`](tasks.md) for the plan and
 progress and [`CHANGELOG.md`](CHANGELOG.md) for what has changed.
 
 ## Requirements
@@ -68,8 +68,48 @@ Any folder with an `applications.jsonl` and an `areas.json` in the same format c
 Exit codes: `0` success (bad lines are reported, never fatal), `2` the input folder can't be used
 (missing `applications.jsonl` / `areas.json`, or an unreadable `areas.json`).
 
-In `v0.1`, running without `--offline` prints a warning and drafts offline; language-model drafting
-arrives in a later version.
+## Run the pipeline with a language model
+
+Drafting uses any **OpenAI-compatible chat completions API**, configured with three environment
+variables (names in [`.env.example`](.env.example)):
+
+| Variable | Meaning |
+|---|---|
+| `LLM_BASE_URL` | API base URL; the tool calls `{LLM_BASE_URL}/chat/completions` |
+| `LLM_MODEL` | Model name |
+| `LLM_API_KEY` | API key (leave empty for a local runtime such as Ollama) |
+
+Set them in your shell, or copy `.env.example` to `.env` and fill it in (`.env` is git-ignored;
+real environment variables take precedence over it). Then run without `--offline`:
+
+```bash
+python -m brasswork --input data --output output
+```
+
+Examples (all have free options):
+
+| Provider | `LLM_BASE_URL` | `LLM_MODEL` (example) |
+|---|---|---|
+| Google Gemini (free tier, key from aistudio.google.com) | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
+| Groq (free tier) | `https://api.groq.com/openai/v1` | `llama-3.1-8b-instant` |
+| Ollama (local, no key) | `http://localhost:11434/v1` | `qwen2.5:3b-instruct` |
+
+Optional: `LLM_REQUESTS_PER_MINUTE` paces requests to stay under a free-tier rate limit (e.g. `8`);
+`LLM_TIMEOUT` (seconds, default 60) and `LLM_MAX_RETRIES` (default 4).
+
+How model drafting behaves:
+
+- Only the applicant's `experience` and `project_idea`, the requested areas and the pass/fail/unclear
+  outcome of each rule check are sent. No name, contact details, date of birth, guardian or
+  emergency contact is ever sent.
+- The model's answer is checked in code: tags outside the allowed list are dropped, evidence
+  quotes that are not exact copies are dropped, decision language ("approved", "decline") is
+  removed, and the model can add review reasons but never remove the ones found by code.
+- If the model fails for an application (network error, bad JSON), that draft falls back to the
+  offline drafter with `drafted_by: "offline_fallback"`. After 5 failures in a row the model is not
+  called again in that run. The run never stops.
+- If the three variables are missing, the command stops with exit code 2 and a message, so an
+  offline run is never mistaken for a model run.
 
 ## Output files
 
@@ -80,6 +120,7 @@ arrives in a later version.
 | `rule_checks.csv` | `application_id, area_id, check, result, detail` — for every requested area, one row each for `area_open`, `age`, `induction`, `availability` (closed or unknown areas: `area_open` only). `result` is `pass`, `fail` or `unclear`; for `induction`, `pass` means a valid induction is already on record |
 | `drafts.jsonl` | One reviewer note per current application: `application_id, tags, summary, suggested_areas, evidence, questions_for_staff, needs_review, review_reasons, drafted_by, model` |
 | `current_applications.jsonl` | Extra: the current applications with their data issues, for the review app |
+| `run_log.json` | Extra: mode, model, drafts per source, fallbacks with errors, guardrail changes, seconds per model draft (no applicant data, no key) |
 
 `needs_review` means "a person should read the original application closely". It is never a
 decision. Rule checks are always done in Python code, never by a model.

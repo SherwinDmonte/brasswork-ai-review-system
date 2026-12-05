@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Language-model drafting through any OpenAI-compatible chat completions API, configured with
+  `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (optionally from a local `.env`). Standard-library HTTP
+  client with timeouts, retries, `Retry-After` handling, optional pacing, and a fallback for
+  providers without JSON mode.
+- Prompt that sends only the free text, requested areas and rule outcomes; applicant text is passed
+  as JSON data and treated as untrusted.
+- Guardrails on the model's answer: allowed tags only (with recovery of forms like
+  `electronics:soldering`), exact-quote evidence only, no decision language, code review reasons
+  always kept, no model claims about text with no readable words, `<think>` blocks stripped.
+- Per-application fallback to the offline drafter (`drafted_by: "offline_fallback"`) and a stop
+  after 5 consecutive model failures.
+- `run_log.json` with counts, fallbacks, guardrail changes and draft timings.
+
+### Changed
+- Running without `--offline` now requires the `LLM_*` settings and exits with code 2 if they are
+  missing, instead of drafting offline with a warning.
+
 ## [0.1.0] - 2026-12-05
 
 The pipeline works end to end in offline mode.

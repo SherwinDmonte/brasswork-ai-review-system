@@ -66,3 +66,15 @@
   caller; the one test that checks real `.env` loading opts back in with a `real_dotenv` fixture
   and uses only a temporary folder.
 
+### 8. Script markup in the name and email went unflagged (Phase 9)
+- **What happened:** the plan listed the HTML/JS injection trap as handled. In fact only the free
+  text (`experience`, `project_idea`, availability notes) was checked for markup. In APP-43224 the
+  *name* is `Hema <script>alert('name')</script>` and the email contains the same script; the email
+  check (one `@`, no spaces, a dot in the domain) accepted it. The web app's escaping made it
+  harmless, but no data issue or review reason told staff that the record had been tampered with.
+- **How it was noticed:** checking the full Gemini run's drafts for the two applications with
+  markup: one had a review reason, the other had none, and tracing why showed where the markup was.
+- **What changed:** markup in the name, email, guardian and emergency-contact fields is a data
+  issue (and therefore a review reason), the email check rejects `< > ( ) [ ] , ; : " \`, and
+  tests cover both. The Gemini run was repeated so `output/` matches the fixed code.
+

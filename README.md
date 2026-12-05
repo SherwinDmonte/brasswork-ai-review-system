@@ -6,8 +6,8 @@ v1.0) gives staff a small local web app where they read the draft and make the d
 
 > **The model drafts. A person decides.** Nothing in this tool decides anything about an applicant.
 
-**Status:** the pipeline works end to end offline (`v0.1`) and with a language model. The review
-web app and the evaluation script follow. See [`tasks.md`](tasks.md) for the plan and
+**Status:** the pipeline works end to end offline (`v0.1`) and with a hosted or local language
+model; the review web app and the evaluation script are done. See [`tasks.md`](tasks.md) for the plan and
 progress and [`CHANGELOG.md`](CHANGELOG.md) for what has changed.
 
 ## Requirements
@@ -111,6 +111,61 @@ How model drafting behaves:
   called again in that run. The run never stops.
 - If the three variables are missing, the command stops with exit code 2 and a message, so an
   offline run is never mistaken for a model run.
+
+## Model used
+
+The committed `output/` was drafted with **`gemini-2.5-flash`** through Google's OpenAI-compatible
+endpoint (free tier, temperature 0, JSON mode), paced at 8 requests per minute. Results on the
+labelled sample, copied from [`output/eval.md`](output/eval.md) (30 samples × 3 runs each):
+
+| Configuration | Tag micro F1 | Exact tag match | needs_review accuracy | needs_review recall | Median time/draft |
+|---|---|---|---|---|---|
+| `gemini-2.5-flash` (hosted) | 92.0% | 75.6% | 100.0% | 100.0% | 7.59 s |
+| `qwen2.5:3b-instruct` (local) | 82.2% | 71.1% | 70.0% | 100.0% | 14.87 s |
+| offline drafter | 100.0% | 100.0% | 100.0% | 100.0% | 0.25 ms |
+
+The offline drafter's score is optimistic: its keyword rules were written with this sample in
+view. Gemini's main error is adding `electronics` where the staff member did not (16 of 90 drafts);
+it never missed a tag the staff member gave.
+
+## Bonus: local model
+
+The same pipeline runs against a local model through [Ollama](https://ollama.com), with no key and
+no internet:
+
+```bash
+ollama pull qwen2.5:3b-instruct
+# PowerShell: $env:LLM_BASE_URL="http://localhost:11434/v1"; $env:LLM_MODEL="qwen2.5:3b-instruct"; $env:LLM_API_KEY=""
+export LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen2.5:3b-instruct LLM_API_KEY= LLM_TIMEOUT=180
+python -m brasswork --input data --output output_local
+python scripts/evaluate.py   # saved as local-qwen2.5-3b-instruct
+```
+
+| | |
+|---|---|
+| Model | `qwen2.5:3b-instruct` (Ollama ID `357c53fb659c`): Qwen2.5 3B Instruct, 3.1B parameters, context 32,768 |
+| Quantisation | Q4_K_M (1.9 GB on disk) |
+| Settings | temperature 0, JSON mode, same prompt and guardrails as the hosted model |
+| Runtime | Ollama 0.40.21 (OpenAI-compatible endpoint `/v1/chat/completions`) |
+| Hardware | Laptop: Intel Core i5-1235U (10 cores / 12 threads), 7.7 GB RAM, Intel Iris Xe integrated graphics (no CUDA GPU, so inference runs on the CPU), Windows 11 |
+| Time per draft | median 14.87 s, mean 15.56 s, 95th percentile 21.96 s, max 33.45 s (90 drafts; a hosted-model pipeline run was in progress on the same laptop, mostly waiting on the network) |
+| Fallbacks | 0 of 90 |
+
+Compared with the hosted model (same 30 samples × 3 runs, numbers from `output/eval.md`):
+
+- **Tags:** micro F1 82.2% vs 92.0%. The local model misses tags more often (e.g. one of two areas
+  in "I've done some MIG welding … I fix friends' broken gadgets"), and adds `software` where the
+  staff member did not.
+- **"Needs a person" flag:** both catch every application the staff member flagged (recall 100%),
+  but the local model also flags 27 of the 78 that did not need it (accuracy 70.0% vs 100.0%).
+  That costs staff time but never hides an application.
+- **Stability:** the local model gave the same tags in every run for 28/30 samples (Gemini
+  27/30), but its flag changed between runs for 3 samples (Gemini 0).
+- **Speed and cost:** about twice as slow per draft on this laptop, but free, private (nothing
+  leaves the computer) and not limited by a daily quota.
+
+For this data the hosted model is the better drafter; the local model is a usable fallback when
+the network or the quota is not available.
 
 ## Output files
 

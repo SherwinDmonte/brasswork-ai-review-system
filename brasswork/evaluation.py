@@ -230,7 +230,7 @@ def summarise(result: dict) -> dict:
 
 
 def evaluate(samples: list[Sample], runs: int, offline: bool, client=None, model_name: str = "",
-             progress=None) -> dict:
+             progress=None, batch_size: int = 1) -> dict:
     """Draft every sample `runs` times with the pipeline's drafting code; return raw records."""
     from brasswork.drafting.drafter import DraftContext, draft_all
 
@@ -239,7 +239,7 @@ def evaluate(samples: list[Sample], runs: int, offline: bool, client=None, model
     for run in range(runs):
         outcomes = draft_all(contexts, offline=offline, client=client, model_name=model_name,
                              progress=(lambda done, total, o, run=run: progress(run, done, total, o))
-                             if progress else None)
+                             if progress else None, batch_size=batch_size)
         for outcome in outcomes:
             draft = outcome.draft
             records[draft["application_id"]].append({
@@ -248,11 +248,13 @@ def evaluate(samples: list[Sample], runs: int, offline: bool, client=None, model
                 "drafted_by": draft["drafted_by"],
                 "seconds": round(outcome.seconds, 6),
                 "error": outcome.error,
+                "request": outcome.request,
             })
     return {
         "mode": "offline" if offline else "llm",
         "model": "" if offline else model_name,
         "runs": runs,
+        "batch_size": 1 if offline else batch_size,
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "expected": {
             s.sample_id: {"tags": sorted(s.expected_tags), "needs_review": s.expected_review,
@@ -371,7 +373,9 @@ def render_report(results: list[dict], sample_path: str) -> str:
 
     for r, s in summaries:
         lines += [f"## {r['label']}", ""]
-        lines.append(f"- Mode: `{r['mode']}`" + (f", model `{r['model']}`" if r["model"] else ""))
+        lines.append(f"- Mode: `{r['mode']}`" + (f", model `{r['model']}`" if r["model"] else "")
+                     + (f", up to {r['batch_size']} applications per request (flagged ones alone)"
+                        if r.get("batch_size", 1) > 1 else ""))
         lines.append(f"- Run: {r['created_at']}, {s['samples']} samples × {s['runs']} runs")
         lines.append("")
         if r["mode"] == "offline":
@@ -423,12 +427,29 @@ def render_report(results: list[dict], sample_path: str) -> str:
                   f"- Standard deviation over runs: tag micro F1 {s['spread']['tag_micro_f1']['stdev']:.3f}, "
                   f"flag accuracy {s['spread']['review_accuracy']['stdev']:.3f}", ""]
 
+        requests = _request_summary(r)
+        if requests:
+            lines += [f"Requests per run: {requests}.", ""]
         lat = s["latency"]
         lines += ["### Time per draft", "",
                   f"{lat['count']} drafts: mean {_secs(lat['mean'])}, median {_secs(lat['median'])}, "
                   f"95th percentile {_secs(lat['p95'])}, min {_secs(lat['min'])}, max {_secs(lat['max'])}. "
                   f"Fallbacks to offline drafting: {s['fallbacks']}.", ""]
     return "\n".join(lines)
+
+
+def _request_summary(result: dict) -> str:
+    """For batched runs: how many requests one run made (from the saved records)."""
+    if result.get("batch_size", 1) <= 1:
+        return ""
+    per_run = []
+    for run in range(result["runs"]):
+        kinds = [rs[run].get("request", "") for rs in result["records"].values()]
+        batches = {k for k in kinds if k.startswith("batch-")}
+        singles = sum(1 for k in kinds if k in ("single", "retry-alone"))
+        per_run.append((len(batches), singles, sum(1 for k in kinds if k == "retry-alone")))
+    parts = [f"{b} batched + {s} single ({r} of them retries alone)" for b, s, r in per_run]
+    return "; ".join(f"run {i + 1}: {p}" for i, p in enumerate(parts))
 
 
 def write_report(output_dir: Path, sample_path: str) -> Path:

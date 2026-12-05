@@ -222,15 +222,15 @@ Branch: `chore/project-setup`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 1.0 | GitHub CLI setup | Download portable `gh` (official release zip) to `%LOCALAPPDATA%\gh-cli`; **owner runs once:** `gh auth login --web` (browser sign-in); `gh auth setup-git` so pushes use the same login | `gh` can push and open/merge PRs | 0.4 | `[IN PROGRESS]` |
-| 1.1 | Initialise git and connect remote | `git init`, `main` branch, remote `origin` = the GitHub repo; first commit on `main`; `Problem_Statement.pdf` git-ignored; commits carry **no** AI co-author trailer | Repo linked | 1.0 | `[IN PROGRESS]` |
+| 1.0 | GitHub CLI setup | Download portable `gh` (official release zip) to `%LOCALAPPDATA%\gh-cli`; **owner runs once:** `gh auth login --web` (browser sign-in); `gh auth setup-git` so pushes use the same login | `gh` can push and open/merge PRs | 0.4 | `[COMPLETED]` |
+| 1.1 | Initialise git and connect remote | `git init`, `main` branch, remote `origin` = the GitHub repo; first commit on `main`; `Problem_Statement.pdf` git-ignored; commits carry **no** AI co-author trailer | Repo linked | 1.0 | `[COMPLETED]` |
 | 1.2 | `.gitignore` | `.env`, `__pycache__/`, `.venv/`, `*.db`, `instance/`, `.pytest_cache/`, scratch output dirs; keep committed `output/` | No secrets/junk tracked | 1.1 | `[COMPLETED]` |
 | 1.3 | `.env.example` | `LLM_BASE_URL=`, `LLM_MODEL=`, `LLM_API_KEY=` (no values), with comments for Ollama / Groq examples in README not in values | W4 satisfied | 1.1 | `[COMPLETED]` |
 | 1.4 | `requirements.txt` (+ `requirements-dev.txt`) | `flask`, `tzdata`, `python-dotenv`; dev: `pytest` — pinned versions | Reproducible install | 1.1 | `[COMPLETED]` |
 | 1.5 | Package skeleton | Empty modules per §5, `python -m brasswork --help` works | Importable package | 1.4 | `[COMPLETED]` |
 | 1.6 | Add provided `data/` unmodified | Commit as-is; add a SHA-256 checksum test to prove files never change | W11 verifiable | 1.1 | `[COMPLETED]` |
 | 1.7 | `CHANGELOG.md` (Keep a Changelog format) + README skeleton | `Unreleased` section | W2 started | 1.1 | `[COMPLETED]` |
-| 1.8 | Commit `tasks.md`; open + merge PR | First PR into `main` | Workflow established | 1.1–1.7 | `[IN PROGRESS]` |
+| 1.8 | Commit `tasks.md`; open + merge PR | First PR into `main` | Workflow established | 1.1–1.7 | `[COMPLETED]` |
 
 ### Phase 2 — Data loading and validation → `rejected.csv`
 

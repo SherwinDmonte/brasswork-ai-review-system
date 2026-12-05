@@ -11,6 +11,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from brasswork.envfile import load_env_file
 from brasswork.pipeline import InputError, run_pipeline
 
 
@@ -22,13 +23,8 @@ def _iso_date(value: str) -> date:
 
 
 def _model_client():
-    """A ChatClient from LLM_* settings (environment, then a local .env), or None with a message."""
-    try:
-        from dotenv import load_dotenv
-
-        load_dotenv(override=False)  # real environment variables win over .env
-    except ImportError:
-        pass
+    """A ChatClient from LLM_* settings (environment, then ./.env), or None with a message."""
+    load_env_file(Path.cwd())  # only ./.env; real environment variables win
     from brasswork.drafting.llm_client import ChatClient, LLMSettings
 
     settings = LLMSettings.from_env()

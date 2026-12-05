@@ -277,3 +277,24 @@ def test_missing_model_settings_is_a_clear_error(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)  # no .env here
     assert main(["--input", str(DATA_DIR), "--output", str(tmp_path / "out")]) == 2
     assert not (tmp_path / "out").exists()
+
+
+# --------------------------------------------------------------------------- .env loading
+
+
+def test_env_file_is_read_only_from_the_given_folder(tmp_path, monkeypatch) -> None:
+    import os
+
+    from brasswork.envfile import load_env_file
+
+    (tmp_path / ".env").write_text("LLM_MODEL=from-file\nLLM_BASE_URL=http://x/v1\n", encoding="utf-8")
+    elsewhere = tmp_path / "sub"
+    elsewhere.mkdir()
+    assert load_env_file(elsewhere) is False  # no upward search
+    assert "LLM_MODEL" not in os.environ
+
+    monkeypatch.setenv("LLM_BASE_URL", "http://real-env/v1")
+    assert load_env_file(tmp_path) is True
+    assert os.environ["LLM_MODEL"] == "from-file"
+    assert os.environ["LLM_BASE_URL"] == "http://real-env/v1"  # real environment wins
+    monkeypatch.delenv("LLM_MODEL")

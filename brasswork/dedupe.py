@@ -26,7 +26,10 @@ family email address, and they are different applicants. Matches are chained
 
 "Latest" means the latest submitted_at, not the position in the file. Ties are
 broken by the later line. A submission whose submitted_at can't be read is
-treated as the oldest in its group.
+treated as the oldest in its group; one without a time zone offset is read in
+the makerspace's time zone. Either way the order is a guess, so the current
+submission of that person gets a data issue saying so: the broken submission
+itself may be superseded and never shown to a reviewer.
 """
 
 from __future__ import annotations
@@ -104,21 +107,43 @@ def identity_keys(app: Application) -> list[tuple[str, ...]]:
     return keys
 
 
+def _parse_submitted(app: Application) -> datetime | None:
+    value = app.raw.get("submitted_at")
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+
+
 def submitted_time(app: Application, default_tz: ZoneInfo) -> datetime:
     """submitted_at as an aware datetime; unreadable -> oldest possible.
 
     A time without an offset is read in `default_tz` (the makerspace's zone).
     """
-    value = app.raw.get("submitted_at")
-    if not isinstance(value, str):
-        return _OLDEST
-    try:
-        parsed = datetime.fromisoformat(value.strip())
-    except ValueError:
+    parsed = _parse_submitted(app)
+    if parsed is None:
         return _OLDEST
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=default_tz)
     return parsed
+
+
+def order_warning(app: Application, default_tz: str) -> str | None:
+    """Why this submission's place in the order is a guess, or None if it isn't."""
+    parsed = _parse_submitted(app)
+    if parsed is None:
+        return (
+            f"which submission is latest is uncertain: {app.application_id} has a missing "
+            f"or unreadable submitted_at and was treated as the oldest"
+        )
+    if parsed.tzinfo is None:
+        return (
+            f"which submission is latest is uncertain: {app.application_id} has a "
+            f"submitted_at without a time zone offset (read as {default_tz} time)"
+        )
+    return None
 
 
 class _UnionFind:
@@ -167,6 +192,11 @@ def dedupe(applications: list[Application], default_tz: str) -> DedupeResult:
             key=lambda app: (submitted_time(app, zone), app.line_number),
         )
         latest.supersedes = [app.application_id for app in older]
+        if len(group) > 1:
+            for member in group:
+                warning = order_warning(member, default_tz)
+                if warning and warning not in latest.data_issues:
+                    latest.data_issues.append(warning)
         result.current.append(latest)
         result.superseded.extend((app.application_id, latest.application_id) for app in older)
 

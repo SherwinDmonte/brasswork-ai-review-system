@@ -131,3 +131,39 @@ def test_current_applications_keep_file_order() -> None:
     apps = [app(f"APP-{i}", name=f"Person {i}", email=f"p{i}@example.com", phone=f"700000000{i}")
             for i in range(5)]
     assert ids(dedupe(list(reversed(apps)), TZ).current) == [f"APP-{i}" for i in range(5)]
+
+
+# --------------------------------------------------------------------------- uncertain order
+
+
+def test_unreadable_timestamp_puts_review_reason_on_current_application() -> None:
+    broken = app("BROKEN", submitted="last week", line=9)
+    good = app("GOOD", submitted="2026-01-01T00:00:00+05:30", line=1)
+    result = dedupe([broken, good], TZ)
+    current = result.current[0]
+    assert current.application_id == "GOOD"
+    assert result.superseded == [("BROKEN", "GOOD")]
+    assert any("BROKEN" in issue and "treated as the oldest" in issue for issue in current.data_issues)
+
+
+def test_missing_timestamp_also_flagged() -> None:
+    missing = app("MISSING", submitted=None)
+    good = app("GOOD")
+    current = dedupe([missing, good], TZ).current[0]
+    assert any("MISSING" in issue for issue in current.data_issues)
+
+
+def test_naive_timestamp_flagged_on_current_application() -> None:
+    naive = app("NAIVE", submitted="2026-11-05T12:00:00")
+    aware = app("AWARE", submitted="2026-11-05T07:00:00+00:00")
+    current = dedupe([naive, aware], TZ).current[0]
+    assert any("NAIVE" in issue and "without a time zone offset" in issue for issue in current.data_issues)
+
+
+def test_no_order_warning_for_single_submission_or_clean_timestamps() -> None:
+    lone = app("LONE", submitted="garbage")  # its own loader issue covers this; no order question
+    assert dedupe([lone], TZ).current[0].data_issues == []
+
+    a = app("A", submitted="2026-11-01T10:00:00+05:30")
+    b = app("B", submitted="2026-11-02T10:00:00+05:30")
+    assert dedupe([a, b], TZ).current[0].data_issues == []

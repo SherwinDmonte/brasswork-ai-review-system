@@ -12,9 +12,10 @@ from pathlib import Path
 
 from brasswork import config
 from brasswork.areas import AreasConfig, AreasError, load_areas
-from brasswork.dedupe import dedupe
+from brasswork.dedupe import dedupe, note_readable_copies
 from brasswork.io_utils import write_csv
 from brasswork.loader import LoadResult, load_applications
+from brasswork.rules import check_all, summarize
 
 
 class InputError(Exception):
@@ -27,6 +28,7 @@ class PipelineSummary:
     rejected: int = 0
     superseded: int = 0
     current: int = 0
+    rule_counts: dict[str, int] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     files_written: list[Path] = field(default_factory=list)
 
@@ -55,13 +57,16 @@ def run_pipeline(
         raise InputError(f"cannot read {applications_path}: {exc}") from None
 
     deduped = dedupe(loaded.applications, areas.slot_timezone)
-    rejections = sorted(loaded.rejections + deduped.duplicates, key=lambda r: r.line_number)
+    rule_results = check_all(deduped.current, areas)
+    rejections = note_readable_copies(loaded.rejections, loaded.applications) + deduped.duplicates
+    rejections.sort(key=lambda r: r.line_number)
 
     summary = PipelineSummary(
         total_lines=loaded.total_lines,
         rejected=len(rejections),
         superseded=len(deduped.superseded),
         current=len(deduped.current),
+        rule_counts=summarize(rule_results),
         warnings=list(areas.warnings),
     )
 
@@ -74,5 +79,9 @@ def run_pipeline(
     superseded_path = output_dir / config.SUPERSEDED_FILE
     write_csv(superseded_path, config.SUPERSEDED_COLUMNS, deduped.superseded_rows())
     summary.files_written.append(superseded_path)
+
+    rule_checks_path = output_dir / config.RULE_CHECKS_FILE
+    write_csv(rule_checks_path, config.RULE_CHECKS_COLUMNS, (r.as_row() for r in rule_results))
+    summary.files_written.append(rule_checks_path)
 
     return summary

@@ -93,3 +93,14 @@
   under the output limit), the README states the limits as observed on this account, and the
   pipeline sends a plain `User-Agent` because Groq refused Python's default one.
 
+### 10. The README told reviewers to overwrite the committed model output (Phase 10)
+- **What happened:** the README's offline example, written in Phase 5 when `output/` was empty,
+  was `python -m brasswork --input data --output output --offline`. Once `output/` held the
+  committed model run, anyone following the README on a fresh clone would have replaced all 205
+  model drafts with offline ones. The expected summary also still said 26 flagged after the
+  Phase 9 fix made it 27.
+- **How it was noticed:** the clean-machine check (fresh clone, new virtual environment, README
+  followed step by step) before running the command.
+- **What changed:** the README's own-run examples use `my_output/` (git-ignored) and say why;
+  only the exact reproduction command and the review app point at `output/`.
+

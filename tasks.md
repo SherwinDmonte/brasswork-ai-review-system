@@ -368,11 +368,11 @@ Branch: `chore/hardening`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 10.1 | Full test suite pass | `pytest` green; checksum test confirms `data/` unchanged | Regression safety | 2–9 | `[INCOMPLETE]` |
-| 10.2 | Fuzz/robustness pass | Random truncation/corruption of lines, wrong types in every field, huge strings, missing `areas.json` keys | Pipeline never crashes on a bad line | 10.1 | `[INCOMPLETE]` |
-| 10.3 | Clean-machine check | Fresh clone in a new folder + new venv, follow README verbatim (offline, online, web app, eval) | W5 verified | 10.1 | `[INCOMPLETE]` |
-| 10.4 | Requirement audit | Walk §7 matrix; verify each item against actual outputs | Nothing missed | 10.3 | `[INCOMPLETE]` |
-| 10.5 | Secret scan | Grep history for keys; confirm `.env` ignored | W4 verified | 10.1 | `[INCOMPLETE]` |
+| 10.1 | Full test suite pass | `pytest` green; checksum test confirms `data/` unchanged | Regression safety | 2–9 | `[COMPLETED]` |
+| 10.2 | Fuzz/robustness pass | Random truncation/corruption of lines, wrong types in every field, huge strings, missing `areas.json` keys | Pipeline never crashes on a bad line | 10.1 | `[COMPLETED]` |
+| 10.3 | Clean-machine check | Fresh clone in a new folder + new venv, follow README verbatim (offline, online, web app, eval) | W5 verified | 10.1 | `[COMPLETED]` |
+| 10.4 | Requirement audit | Walk §7 matrix; verify each item against actual outputs | Nothing missed | 10.3 | `[COMPLETED]` |
+| 10.5 | Secret scan | Grep history for keys; confirm `.env` ignored | W4 verified | 10.1 | `[COMPLETED]` |
 
 ### Phase 11 — Documentation
 

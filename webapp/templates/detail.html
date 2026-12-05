@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ item.application_id }}{% endblock %}
+{% block content %}
+{% set event = history[0] if history else None %}
+<p><a href="{{ url_for('index') }}">&larr; All applications</a></p>
+<h1>{{ item.application_id }} · {{ item.name }}</h1>
+<p class="muted">Current staff decision:
+  {% if event %}<span class="decision {{ event.decision }}">{{ event.label }}</span> by {{ event.reviewer }} at {{ event.created_at }}
+  {% else %}none yet{% endif %}</p>
+
+<div class="columns">
+<div class="col">
+
+<section class="card">
+  <h2>Application</h2>
+  {% if item.data_issues %}
+    <div class="notice warn"><strong>Data issues found by the pipeline:</strong>
+      <ul>{% for issue in item.data_issues %}<li>{{ issue }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  {% if item.supersedes %}
+    <p class="muted">Replaces earlier submission(s): {{ item.supersedes|join(', ') }}</p>
+  {% endif %}
+  <table class="fields">
+    {% for label, value in item.field_rows() %}
+      <tr><th>{{ label }}</th><td class="text">{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>Rule results <span class="muted small">(checked by code, from {{ rule_file }})</span></h2>
+  {% if item.rule_rows %}
+  <table class="rules">
+    <thead><tr><th>Area</th><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
+    <tbody>
+    {% for row in item.rule_rows %}
+      {% set result = row.get('result', '') %}
+      <tr class="r-{{ result if result in ('pass', 'fail', 'unclear') else 'other' }}">
+        <td>{{ row.get('area_id', '') }}</td><td>{{ row.get('check', '') }}</td>
+        <td><span class="pill {{ result if result in ('pass', 'fail', 'unclear') else '' }}">{{ result }}</span></td>
+        <td>{{ row.get('detail', '') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">For <em>induction</em>, <strong>pass</strong> means a valid induction is already on record;
+    <strong>fail</strong> means one still has to be booked.</p>
+  {% else %}
+  <p>No rule results for this application.</p>
+  {% endif %}
+</section>
+
+</div>
+<div class="col">
+
+<section class="card draft" aria-label="AI draft, not a decision">
+  <h2>AI DRAFT — not a decision</h2>
+  <p class="small">Written by software to help you read the application. It can be wrong. It does not
+    approve or reject anyone; only your decision below counts.</p>
+  {% set d = item.draft %}
+  {% if d %}
+    <p class="small muted">Drafted by: <strong>{{ d.get('drafted_by', '?') }}</strong>{% if d.get('model') %} · model {{ d.get('model') }}{% endif %}</p>
+    {% if d.get('needs_review') %}
+      <div class="notice flag"><strong>Read the original application closely.</strong>
+        <ul>{% for reason in d.get('review_reasons') or [] %}<li>{{ reason }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    <h3>Summary</h3>
+    <p class="text">{{ d.get('summary', '') }}</p>
+    <h3>Tags</h3>
+    <p>{% for tag in d.get('tags') or [] %}<span class="pill tag">{{ tag }}</span> {% else %}<span class="muted">none</span>{% endfor %}</p>
+    <h3>Suggested areas</h3>
+    <ul>{% for s in d.get('suggested_areas') or [] %}
+      <li><strong>{{ s.get('area_id', '') if s is mapping else s }}</strong>{% if s is mapping and s.get('reason') %}: {{ s.get('reason') }}{% endif %}</li>
+    {% else %}<li class="muted">none</li>{% endfor %}</ul>
+    <h3>Evidence (exact quotes from the application)</h3>
+    <ul>{% for e in d.get('evidence') or [] %}
+      <li>{% if e is mapping %}<span class="muted">{{ e.get('field', '') }}:</span> <q class="text">{{ e.get('quote', '') }}</q>{% else %}{{ e }}{% endif %}</li>
+    {% else %}<li class="muted">none</li>{% endfor %}</ul>
+    <h3>Questions for staff</h3>
+    <ul>{% for q in d.get('questions_for_staff') or [] %}<li class="text">{{ q }}</li>{% else %}<li class="muted">none</li>{% endfor %}</ul>
+  {% else %}
+    <p class="muted">No draft was found for this application.</p>
+  {% endif %}
+</section>
+
+<section class="card decide">
+  <h2>Your decision</h2>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('decide', application_id=item.application_id) }}" id="decision-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset>
+      <legend>Decision</legend>
+      {% for key, label in DECISIONS.items() %}
+        <label class="choice"><input type="radio" name="decision" value="{{ key }}" required
+          {% if form.get('decision') == key %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <label for="reason">Reason or note <span class="muted small">(required for a decline)</span></label>
+    <textarea id="reason" name="reason" rows="3" maxlength="2000">{{ form.get('reason', '') }}</textarea>
+    <label for="reviewer">Your name</label>
+    <input id="reviewer" name="reviewer" required maxlength="100"
+      value="{{ form.get('reviewer') or session.get('reviewer', '') }}">
+    <button type="submit">Record decision</button>
+  </form>
+  <p class="muted small">Each decision is added to the history; earlier ones are kept.</p>
+</section>
+
+<section class="card">
+  <h2>Decision history</h2>
+  {% if history %}
+  <table class="history">
+    <thead><tr><th>When (UTC)</th><th>Decision</th><th>Reason or note</th><th>By</th></tr></thead>
+    <tbody>
+    {% for e in history %}
+      <tr{% if loop.first %} class="latest"{% endif %}>
+        <td>{{ e.created_at }}{% if loop.first %} <span class="pill">current</span>{% endif %}</td>
+        <td><span class="decision {{ e.decision }}">{{ e.label }}</span></td>
+        <td class="text">{{ e.reason }}</td>
+        <td>{{ e.reviewer }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No decisions yet.</p>
+  {% endif %}
+</section>
+
+</div>
+</div>
+{% endblock %}

@@ -315,7 +315,7 @@ Branch: `feature/llm-drafting`
 | 6.5 | Fallback and provenance | On any failure → offline draft for that record with `drafted_by: "offline_fallback"` and reason logged; success → `drafted_by: "llm"`, `model: <LLM_MODEL>` | Every app always drafted | 6.4 | `[COMPLETED]` |
 | 6.6 | Progress + run log | Progress counter, per-draft latency, `output/run_log.json` (counts, fallbacks, model, timings — no PII, no key) | Observable runs | 6.5 | `[COMPLETED]` |
 | 6.7 | Tests with a fake server | Local stub OpenAI-compatible server (or mocked `urlopen`): good JSON, malformed JSON, injected tags, fake quotes, 429, timeout | Guardrails proven | 6.4–6.6 | `[COMPLETED]` |
-| 6.8 | Real-model smoke test | Run against Ollama locally and one free hosted provider | Works with grader-style endpoints | 6.7 | `[IN PROGRESS]` — Ollama `qwen3:1.7b` done; Gemini pending owner API key |
+| 6.8 | Real-model smoke test | Run against Ollama locally and one free hosted provider | Works with grader-style endpoints | 6.7 | `[COMPLETED]` — Ollama `qwen3:1.7b` (12 apps) and Gemini `gemini-2.5-flash` (16 hard cases): 0 fallbacks |
 
 ### Phase 7 — Evaluation script → `output/eval.md`
 

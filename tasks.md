@@ -254,11 +254,11 @@ Branch: `feature/dedupe`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 3.1 | Duplicate `application_id` | Later lines with an already-seen ID → `rejected.csv` ("duplicate application_id, first seen on line N") | `APP-41327` second copy rejected | 2.7 | `[INCOMPLETE]` |
-| 3.2 | Person identity matching | Union-find over keys per decision 3 (name+DOB; email+name; phone+name) | Zoya Menon merged; Kulkarni siblings not merged | 2.5 | `[INCOMPLETE]` |
-| 3.3 | Choose latest submission | Max `submitted_at` (timezone-aware), tie → later line; unparseable `submitted_at` → treated as oldest + review reason | `APP-76366` → replaced by `APP-24485` | 3.2 | `[INCOMPLETE]` |
-| 3.4 | Write `superseded.csv` | `application_id, replaced_by`; header always written | F4 met | 3.3 | `[INCOMPLETE]` |
-| 3.5 | Unit tests | Out-of-order submissions, shared family email, case/zero-width email, 3+ submissions chain all point to latest | Tests green | 3.1–3.4 | `[INCOMPLETE]` |
+| 3.1 | Duplicate `application_id` | Later lines with an already-seen ID → `rejected.csv` ("duplicate application_id, first seen on line N") | `APP-41327` second copy rejected | 2.7 | `[COMPLETED]` |
+| 3.2 | Person identity matching | Union-find over keys per decision 3 (name+DOB; email+name; phone+name) | Zoya Menon merged; Kulkarni siblings not merged | 2.5 | `[COMPLETED]` |
+| 3.3 | Choose latest submission | Max `submitted_at` (timezone-aware), tie → later line; unparseable `submitted_at` → treated as oldest + review reason | `APP-76366` → replaced by `APP-24485` | 3.2 | `[COMPLETED]` |
+| 3.4 | Write `superseded.csv` | `application_id, replaced_by`; header always written | F4 met | 3.3 | `[COMPLETED]` |
+| 3.5 | Unit tests | Out-of-order submissions, shared family email, case/zero-width email, 3+ submissions chain all point to latest | Tests green | 3.1–3.4 | `[COMPLETED]` |
 
 ### Phase 4 — Rule checks → `rule_checks.csv`
 

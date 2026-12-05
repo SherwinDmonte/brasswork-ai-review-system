@@ -56,3 +56,4 @@ Files written so far:
 | File | Contents |
 |---|---|
 | `rejected.csv` | `line_number, application_id, reason` — lines that can't be used (line numbers count from 1) |
+| `superseded.csv` | `application_id, replaced_by` — earlier submissions from someone who applied again |

@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             print("error: no usable samples", file=sys.stderr)
             return 2
 
-        client, model_name = None, ""
+        client, model_name, base_url = None, "", ""
         if not args.offline:
             load_env_file(Path.cwd())
             from brasswork.drafting.llm_client import ChatClient, LLMSettings
@@ -71,9 +71,9 @@ def main(argv: list[str] | None = None) -> int:
                 print("error: " + "; ".join(settings.problems())
                       + ". Set the LLM_* variables or use --offline.", file=sys.stderr)
                 return 2
-            client, model_name = ChatClient(settings), settings.model
+            client, model_name, base_url = ChatClient(settings), settings.model, settings.base_url
 
-        label = args.label or evaluation.default_label(args.offline, model_name)
+        label = args.label or evaluation.default_label(args.offline, model_name, base_url)
         print(f"Evaluating '{label}': {len(samples)} samples x {args.runs} runs", file=sys.stderr)
         result = evaluation.evaluate(samples, args.runs, args.offline, client, model_name,
                                      progress=None if args.offline else _progress)

@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from brasswork.config import ALLOWED_TAGS
 
@@ -262,10 +263,18 @@ def evaluate(samples: list[Sample], runs: int, offline: bool, client=None, model
     }
 
 
-def default_label(offline: bool, model_name: str) -> str:
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0")
+
+
+def default_label(offline: bool, model_name: str, base_url: str = "") -> str:
+    """offline, local-<model> (endpoint on this computer), hosted-<model>, or llm-<model> if unknown."""
     if offline:
         return "offline"
-    return "llm-" + re.sub(r"[^a-z0-9.\-]+", "-", model_name.lower()).strip("-")
+    slug = re.sub(r"[^a-z0-9.\-]+", "-", model_name.lower()).strip("-")
+    if not base_url:
+        return "llm-" + slug
+    host = (urlsplit(base_url).hostname or "").lower()
+    return ("local-" if host in LOCAL_HOSTS else "hosted-") + slug
 
 
 def save_result(output_dir: Path, label: str, result: dict) -> Path:

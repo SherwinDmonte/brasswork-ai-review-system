@@ -1,5 +1,5 @@
 {
- "label": "llm-gemini-2.5-flash",
+ "label": "hosted-gemini-2.5-flash",
  "mode": "llm",
  "model": "gemini-2.5-flash",
  "runs": 3,

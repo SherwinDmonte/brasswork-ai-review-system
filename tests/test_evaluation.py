@@ -138,6 +138,9 @@ def test_render_report_offline_note_and_empty():
 def test_default_label():
     assert evaluation.default_label(True, "x") == "offline"
     assert evaluation.default_label(False, "models/Gemini 2.5:Flash") == "llm-models-gemini-2.5-flash"
+    assert evaluation.default_label(False, "qwen2.5:3b-instruct", "http://localhost:11434/v1")         == "local-qwen2.5-3b-instruct"
+    assert evaluation.default_label(False, "gemini-2.5-flash",
+                                    "https://generativelanguage.googleapis.com/v1beta/openai")         == "hosted-gemini-2.5-flash"
 
 
 # --------------------------------------------------------------------------- command line

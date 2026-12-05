@@ -205,7 +205,7 @@ kbd { font: 0.78rem var(--mono); padding: 0.05rem 0.4rem; border: 1px solid var(
 .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 2rem 0 0.8rem; }
 .section-title h2 { font-size: 1.35rem; margin: 0; }
 
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; position: relative; counter-reset: step; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.6rem; position: relative; counter-reset: step; }
 @media (max-width: 900px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .step { margin: 0; position: relative; transition: transform 0.25s, border-color 0.25s; }
 .step:hover { transform: translateY(-4px); border-color: var(--line-strong); }

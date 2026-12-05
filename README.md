@@ -44,15 +44,18 @@ pip install -r requirements-dev.txt
 ## Run the pipeline (offline)
 
 ```bash
-python -m brasswork --input data --output output --offline
+python -m brasswork --input data --output my_output --offline
 ```
+
+Use a new folder such as `my_output`: the repository's `output/` folder holds the committed model
+run, and writing to it would replace those drafts with offline ones.
 
 Expected summary for the provided data:
 
 ```
 Read 210 lines: 205 current applications, 4 rejected, 1 superseded.
 Rule checks: 775 pass, 184 fail, 3 unclear.
-Drafts: 205 written, 26 flagged for a person to read.
+Drafts: 205 written, 27 flagged for a person to read.
 ```
 
 Any folder with an `applications.jsonl` and an `areas.json` in the same format can be used as
@@ -84,7 +87,7 @@ Set them in your shell, or copy `.env.example` to `.env` in the folder you run t
 environment variables take precedence over it. Then run without `--offline`:
 
 ```bash
-python -m brasswork --input data --output output
+python -m brasswork --input data --output my_output
 ```
 
 Examples (all have free options):
@@ -223,6 +226,8 @@ After running the pipeline, start the local review app with one command:
 python -m webapp --output output
 ```
 
+(`output` opens the committed model run; use `--output my_output` to review your own run.)
+
 Then open <http://127.0.0.1:5000/>. Options: `--port 5050` if 5000 is taken, `--db FILE` for
 the decision database (default `instance/decisions.db`). The app listens on this computer only.
 
@@ -254,6 +259,9 @@ python scripts/evaluate.py --offline     # offline drafter, no network
 python scripts/evaluate.py               # the model from the LLM_* settings (90 requests with --runs 3)
 python scripts/evaluate.py --render-only # rebuild eval.md from the saved results
 ```
+
+These add to the committed `output/eval.md`; to try the script without changing it, add
+`--output my_output`.
 
 Options: `--runs N` (default 3), `--label NAME` (default `offline` or `llm-<model>`),
 `--sample FILE`, `--output DIR` (default `output`).

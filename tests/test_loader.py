@@ -205,3 +205,13 @@ def test_wrong_types_in_every_field_never_raise() -> None:
                 record = make_record()
                 record[nested][sub_key] = value
                 assert isinstance(validate_line(1, line(record)), (Application, Rejection))
+
+
+def test_unusual_application_id_is_a_data_issue() -> None:
+    record = make_record()
+    record["application_id"] = "APP/1 <b>x</b>"
+    result = validate_line(1, line(record))
+    assert isinstance(result, Application)
+    assert any("unusual characters" in issue for issue in result.data_issues)
+    plain = validate_line(1, line(make_record()))
+    assert not any("unusual" in issue for issue in plain.data_issues)

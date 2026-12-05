@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Whole-pipeline fuzz tests: 400 corrupted lines through every stage and the review app, and 65
+  damaged `areas.json` files (each loads or is refused with a message).
 - Local model (bonus): evaluated `qwen2.5:3b-instruct` (Q4_K_M) through Ollama next to
   `gemini-2.5-flash` and the offline drafter; the evaluation label is now `local-<model>` or
   `hosted-<model>`, taken from the endpoint address.
@@ -43,6 +45,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `run_log.json` with counts, fallbacks, guardrail changes and draft timings.
 
 ### Fixed
+- The review app can open and record decisions for an application whose ID contains `/` (it gave
+  404); an ID with unusual characters is reported as a data issue.
+- README examples no longer write to `output/`, which holds the committed model run: following
+  the offline example on a fresh clone replaced the model drafts with offline ones. Local runs go
+  to `my_output/` (git-ignored). The expected summary now says 27 flagged.
 - Model requests send a plain `User-Agent`; Groq (behind Cloudflare) refused Python's default one
   with HTTP 403.
 - HTML or script markup in the applicant's name, email, guardian or emergency contact is now

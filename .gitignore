@@ -30,3 +30,9 @@ tmp_output/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local runs (the committed model run lives in output/)
+my_output/
+output_local/
+output_offline/
+eval_check/

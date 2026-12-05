@@ -127,11 +127,11 @@ def create_app(output_dir: Path, db_path: Path | None = None, secret_key: str | 
         return render_template("detail.html", item=item, history=store.history(application_id),
                                error=error, form=form or {}, rule_file=RULE_CHECKS_FILE), status
 
-    @app.route("/applications/<application_id>")
+    @app.route("/applications/<path:application_id>")
     def detail(application_id: str):
         return _detail(application_id)
 
-    @app.route("/applications/<application_id>/decisions", methods=["POST"])
+    @app.route("/applications/<path:application_id>/decisions", methods=["POST"])
     def decide(application_id: str):
         if cache.get().get(application_id) is None:
             abort(404)

@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Review web app (`python -m webapp --output output`): list with search, filters and sorting;
+  detail page with the application, rule results and the draft marked "AI DRAFT — not a decision";
+  staff decisions (book an induction / ask for more information / decline with a reason) with
+  reviewer name; full decision history; `decisions.csv` export with `is_current`.
+- Append-only SQLite decision store (`instance/decisions.db`): UPDATE and DELETE are blocked by
+  triggers, and a decline without a reason is refused by the form, the server and the database.
+- Web app hardening: auto-escaped output, CSRF token on the decision form, Content-Security-Policy,
+  local-only by default, formula-safe CSV cells, friendly pages for missing or damaged output.
 - `scripts/evaluate.py`: evaluates drafting on `data/labelled_sample.jsonl` over several runs and
   writes `output/eval.md` (tag and `needs_review` agreement, wrong cases, run-to-run variation, time
   per draft). Raw records are kept in `output/eval_results/<label>.json` so several

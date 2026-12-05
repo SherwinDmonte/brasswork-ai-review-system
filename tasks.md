@@ -338,15 +338,15 @@ Branch: `feature/review-webapp`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 8.1 | Data import | On start, load `current_applications.jsonl`, `rule_checks.csv`, `drafts.jsonl` (+ rejected/superseded for info) from `--output` folder; read-only; friendly page if pipeline hasn't been run | App reflects latest pipeline run | 5.6 | `[INCOMPLETE]` |
-| 8.2 | SQLite decision store | `decision_events(id, application_id, decision, reason, reviewer, created_at)`; append-only; DB file in `instance/` (git-ignored); parameterised queries only | F13 history | 1.5 | `[INCOMPLETE]` |
-| 8.3 | List page with filters | Columns: ID, submitted, channel, areas, rule summary (pass/fail/unclear counts), needs-review flag, current decision. Filters: text search, area, needs-review, has failing/unclear check, decision status (undecided / each decision), channel; sortable | F12 list + filter | 8.1, 8.2 | `[INCOMPLETE]` |
-| 8.4 | Detail page | Sections: **Application** (all fields, escaped), **Rule results** (colour-coded table), **AI DRAFT — not a decision** (visually distinct box with `drafted_by`/`model`, evidence quotes, questions, review reasons), **Your decision** form, **Decision history** | F12 detail | 8.3 | `[INCOMPLETE]` |
-| 8.5 | Decision form | Three options only; decline requires reason (server-side + client-side); optional note; reviewer name; no default/pre-selected option; nothing derived from the draft | Human-only decisions | 8.4 | `[INCOMPLETE]` |
-| 8.6 | Export `decisions.csv` | Button + route; all events, columns `application_id, decision, reason, reviewer, decided_at, is_current`; also saved to output folder | F14 | 8.2 | `[INCOMPLETE]` |
-| 8.7 | Security & robustness | Jinja auto-escape (verify XSS sample renders inert), no `|safe` on user text, POST-only mutations, unknown ID → 404, binds to `127.0.0.1` | Safe with hostile data | 8.4 | `[INCOMPLETE]` |
-| 8.8 | One-command start | `python -m webapp --output output` (port configurable) | F12 one command | 8.1–8.7 | `[INCOMPLETE]` |
-| 8.9 | Tests | Flask test client: list/filter, detail renders draft label, decision without reason rejected for decline, history order, CSV export content, XSS escaped | Tests green | 8.1–8.8 | `[INCOMPLETE]` |
+| 8.1 | Data import | On start, load `current_applications.jsonl`, `rule_checks.csv`, `drafts.jsonl` (+ rejected/superseded for info) from `--output` folder; read-only; friendly page if pipeline hasn't been run | App reflects latest pipeline run | 5.6 | `[COMPLETED]` |
+| 8.2 | SQLite decision store | `decision_events(id, application_id, decision, reason, reviewer, created_at)`; append-only; DB file in `instance/` (git-ignored); parameterised queries only | F13 history | 1.5 | `[COMPLETED]` |
+| 8.3 | List page with filters | Columns: ID, submitted, channel, areas, rule summary (pass/fail/unclear counts), needs-review flag, current decision. Filters: text search, area, needs-review, has failing/unclear check, decision status (undecided / each decision), channel; sortable | F12 list + filter | 8.1, 8.2 | `[COMPLETED]` |
+| 8.4 | Detail page | Sections: **Application** (all fields, escaped), **Rule results** (colour-coded table), **AI DRAFT — not a decision** (visually distinct box with `drafted_by`/`model`, evidence quotes, questions, review reasons), **Your decision** form, **Decision history** | F12 detail | 8.3 | `[COMPLETED]` |
+| 8.5 | Decision form | Three options only; decline requires reason (server-side + client-side); optional note; reviewer name; no default/pre-selected option; nothing derived from the draft | Human-only decisions | 8.4 | `[COMPLETED]` |
+| 8.6 | Export `decisions.csv` | Button + route; all events, columns `application_id, decision, reason, reviewer, decided_at, is_current`; also saved to output folder | F14 | 8.2 | `[COMPLETED]` |
+| 8.7 | Security & robustness | Jinja auto-escape (verify XSS sample renders inert), no `|safe` on user text, POST-only mutations, unknown ID → 404, binds to `127.0.0.1` | Safe with hostile data | 8.4 | `[COMPLETED]` |
+| 8.8 | One-command start | `python -m webapp --output output` (port configurable) | F12 one command | 8.1–8.7 | `[COMPLETED]` |
+| 8.9 | Tests | Flask test client: list/filter, detail renders draft label, decision without reason rejected for decline, history order, CSV export content, XSS escaped | Tests green | 8.1–8.8 | `[COMPLETED]` |
 
 ### Phase 9 — Local model bonus and hosted comparison
 

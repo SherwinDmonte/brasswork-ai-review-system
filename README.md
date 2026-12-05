@@ -122,10 +122,39 @@ How model drafting behaves:
 | `drafts.jsonl` | One reviewer note per current application: `application_id, tags, summary, suggested_areas, evidence, questions_for_staff, needs_review, review_reasons, drafted_by, model` |
 | `current_applications.jsonl` | Extra: the current applications with their data issues, for the review app |
 | `eval.md`, `eval_results/` | Written by `scripts/evaluate.py`, not by the pipeline (see below) |
+| `decisions.csv` | Written by the review app's export (see below), not by the pipeline |
 | `run_log.json` | Extra: mode, model, drafts per source, fallbacks with errors, guardrail changes, seconds per model draft (no applicant data, no key) |
 
 `needs_review` means "a person should read the original application closely". It is never a
 decision. Rule checks are always done in Python code, never by a model.
+
+## Review applications in the web app
+
+After running the pipeline, start the local review app with one command:
+
+```bash
+python -m webapp --output output
+```
+
+Then open <http://127.0.0.1:5000/>. Options: `--port 5050` if 5000 is taken, `--db FILE` for
+the decision database (default `instance/decisions.db`). The app listens on this computer only.
+
+- **List:** every current application, with rule-check counts, the "read closely" flag and the
+  staff decision. You can search (ID, name, email, text) and filter by area, channel, flag, rule
+  results and decision, and sort.
+- **Detail:** the full application (with any data issues the pipeline found), the rule results
+  from `rule_checks.csv`, and the draft in a separate box marked **AI DRAFT — not a decision**.
+- **Decision:** *Book an induction*, *Ask for more information* or *Decline* (a decline needs a
+  reason), plus your name. Nothing is pre-selected and nothing is filled in from the draft.
+- **History:** every decision is a new row in SQLite; earlier ones are never changed or deleted.
+  The current decision is the latest one. Decisions are stored apart from the pipeline output, and
+  the drafts are never changed.
+- **Export:** *Export decisions.csv* downloads every decision (the whole history, with
+  `is_current` marking the latest) and also saves it as `decisions.csv` in the output folder.
+  Columns: `application_id, decision, reason, reviewer, decided_at` (UTC), `is_current`.
+
+If the pipeline is run again while the app is open, reload the page to see the new output.
+Applicant text is always shown as plain text, so HTML or scripts in an application cannot run.
 
 ## Evaluate the drafting step
 

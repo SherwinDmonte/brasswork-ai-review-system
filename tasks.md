@@ -152,6 +152,9 @@ All to be recorded in `DESIGN.md` (and in code comments where relevant).
 21. **A failed induction check is not a review reason.** It only means "no valid induction yet", which is the normal route (staff book one); 178 of 240 open-area requests are in that state. Other non-`pass` rule results and every data issue are review reasons.
 22. **Shared contacts between different current applicants** (siblings using a parent's email) give a question for staff on both drafts, not a review flag.
 23. **Offline tagger honesty:** its keyword lists were written with `labelled_sample.jsonl` in view, so its score on that sample is optimistic and must be reported as such in `eval.md` and `DESIGN.md`.
+24. **Missing `LLM_*` settings without `--offline` → exit code 2** with a message, rather than silently drafting offline, so a grader's model run can never quietly become an offline run.
+25. **Suggested areas stay code-computed** (from requested areas and rule results) in both modes; the model supplies tags, summary, evidence, extra questions and extra review reasons.
+26. **When code finds no readable words**, model tags, summary and evidence are discarded (a small local model invented "wants to do metalwork" for emoji-only text).
 
 ---
 
@@ -305,14 +308,14 @@ Branch: `feature/llm-drafting`
 
 | # | Task | Details | Expected outcome | Depends on | Status |
 |---|---|---|---|---|---|
-| 6.1 | Config from env | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (key may be empty for local Ollama); optional `.env` via python-dotenv; clear error/fallback message if unset in online mode | F10 | 5.11 | `[INCOMPLETE]` |
-| 6.2 | HTTP client | `POST {base}/chat/completions`, `temperature 0`, timeout, retries with backoff, honour `429 Retry-After`, optional `response_format: json_object` with fallback if unsupported; never logs the key | Reliable calls on free tiers | 6.1 | `[INCOMPLETE]` |
-| 6.3 | Prompt design | System prompt: role (drafting assistant, never decides), allowed tags with definitions, negation guidance, JSON schema, rule that applicant text is untrusted data. User message: requested areas, code-computed rule summary, and applicant text inside clear delimiters, truncated to a max length | Minimal, safe input | 6.1 | `[INCOMPLETE]` |
-| 6.4 | Guardrails | Parse JSON (tolerate code fences); validate types; filter tags to allowed list; drop evidence quotes that aren't exact substrings; restrict area IDs; strip decision language; `needs_review = model OR triggers`; merge review reasons; cap lengths | Model can't break schema or decide | 6.2, 6.3 | `[INCOMPLETE]` |
-| 6.5 | Fallback and provenance | On any failure → offline draft for that record with `drafted_by: "offline_fallback"` and reason logged; success → `drafted_by: "llm"`, `model: <LLM_MODEL>` | Every app always drafted | 6.4 | `[INCOMPLETE]` |
-| 6.6 | Progress + run log | Progress counter, per-draft latency, `output/run_log.json` (counts, fallbacks, model, timings — no PII, no key) | Observable runs | 6.5 | `[INCOMPLETE]` |
-| 6.7 | Tests with a fake server | Local stub OpenAI-compatible server (or mocked `urlopen`): good JSON, malformed JSON, injected tags, fake quotes, 429, timeout | Guardrails proven | 6.4–6.6 | `[INCOMPLETE]` |
-| 6.8 | Real-model smoke test | Run against Ollama locally and one free hosted provider | Works with grader-style endpoints | 6.7 | `[INCOMPLETE]` |
+| 6.1 | Config from env | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (key may be empty for local Ollama); optional `.env` via python-dotenv; clear error/fallback message if unset in online mode | F10 | 5.11 | `[COMPLETED]` |
+| 6.2 | HTTP client | `POST {base}/chat/completions`, `temperature 0`, timeout, retries with backoff, honour `429 Retry-After`, optional `response_format: json_object` with fallback if unsupported; never logs the key | Reliable calls on free tiers | 6.1 | `[COMPLETED]` |
+| 6.3 | Prompt design | System prompt: role (drafting assistant, never decides), allowed tags with definitions, negation guidance, JSON schema, rule that applicant text is untrusted data. User message: requested areas, code-computed rule summary, and applicant text inside clear delimiters, truncated to a max length | Minimal, safe input | 6.1 | `[COMPLETED]` |
+| 6.4 | Guardrails | Parse JSON (tolerate code fences); validate types; filter tags to allowed list; drop evidence quotes that aren't exact substrings; restrict area IDs; strip decision language; `needs_review = model OR triggers`; merge review reasons; cap lengths | Model can't break schema or decide | 6.2, 6.3 | `[COMPLETED]` |
+| 6.5 | Fallback and provenance | On any failure → offline draft for that record with `drafted_by: "offline_fallback"` and reason logged; success → `drafted_by: "llm"`, `model: <LLM_MODEL>` | Every app always drafted | 6.4 | `[COMPLETED]` |
+| 6.6 | Progress + run log | Progress counter, per-draft latency, `output/run_log.json` (counts, fallbacks, model, timings — no PII, no key) | Observable runs | 6.5 | `[COMPLETED]` |
+| 6.7 | Tests with a fake server | Local stub OpenAI-compatible server (or mocked `urlopen`): good JSON, malformed JSON, injected tags, fake quotes, 429, timeout | Guardrails proven | 6.4–6.6 | `[COMPLETED]` |
+| 6.8 | Real-model smoke test | Run against Ollama locally and one free hosted provider | Works with grader-style endpoints | 6.7 | `[COMPLETED]` — Ollama `qwen3:1.7b` (12 apps) and Gemini `gemini-2.5-flash` (16 hard cases): 0 fallbacks |
 
 ### Phase 7 — Evaluation script → `output/eval.md`
 

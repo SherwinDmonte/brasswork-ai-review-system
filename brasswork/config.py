@@ -45,3 +45,5 @@ DRAFTS_FILE = "drafts.jsonl"
 
 # Extra file (not required by the brief): the current applications, for the review app.
 CURRENT_APPLICATIONS_FILE = "current_applications.jsonl"
+# Extra file: counts, fallbacks and timings of the run (no applicant data, no key).
+RUN_LOG_FILE = "run_log.json"

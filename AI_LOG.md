@@ -29,3 +29,14 @@
 - **What happened:** the plan said an unreadable `submitted_at` should be treated as the oldest submission *and* get a review reason. The implementation recorded the reason only on the broken submission itself — which, being treated as oldest, is the one superseded and never shown to a reviewer.
 - **How it was noticed:** I spotted the gap when checking the Phase 3 code against `tasks.md`.
 - **What changed:** the person's *current* application now gets a data issue naming the submission that made the order uncertain (PR #4).
+
+### 5. Guardrails that were too strict and too loose for a real model (Phase 6)
+- **What happened:** the first version of the model guardrails was written and unit-tested against
+  a fake server only. With a real local model (Ollama `qwen3:1.7b`) on 12 applications, the model
+  answered tags like `electronics:soldering` (copying the tag guide), which the guardrail threw away
+  entirely, and it invented "wants to engage in metalwork" for an emoji-only application.
+- **How it was noticed:** reading `run_log.json` (guardrail changes) and the drafts of the
+  smoke-test run side by side with the applications.
+- **What changed:** tags are recovered from the part before `:` / `.`; when code finds no readable
+  words, the model's tags, summary and evidence are discarded; the prompt now discourages filler
+  questions. A re-run on the same problem applications confirmed each fix.

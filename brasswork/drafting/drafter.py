@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 from brasswork.areas import Area, AreasConfig
 from brasswork.drafting.offline import TextAnalysis, analyse_text, sentences_with_spans
-from brasswork.drafting.triggers import text_review_reasons
+from brasswork.drafting.triggers import is_unusable, text_review_reasons
 from brasswork.loader import Application
 from brasswork.rules import RuleResult, requested_area_ids, resolve_area
 
@@ -219,14 +219,20 @@ def _dedupe(items: list[str]) -> list[str]:
 # --------------------------------------------------------------------------- entry points
 
 
-def offline_draft(ctx: DraftContext) -> dict:
-    """A complete draft made without any model or network access."""
+@dataclass
+class CodeParts:
+    """The parts of a draft that are always computed in code."""
+
+    analysis: TextAnalysis
+    text_reasons: list[str]
+    rule_reasons: list[str]
+    data_reasons: list[str]
+    questions: list[str]
+
+
+def code_parts(ctx: DraftContext) -> CodeParts:
     analysis = analyse_text(ctx.experience, ctx.project_idea)
     text_reasons = text_review_reasons(ctx.experience, ctx.project_idea, ctx.notes)
-    rule_reasons = rule_review_reasons(ctx.rule_results)
-    data_reasons = [f"data issue: {issue}" for issue in ctx.data_issues]
-    review_reasons = _dedupe(text_reasons + rule_reasons + data_reasons)
-
     questions = []
     for r in ctx.rule_results:
         if r.result != "pass" and not (r.check == "induction" and r.result == "fail"):
@@ -237,25 +243,134 @@ def offline_draft(ctx: DraftContext) -> dict:
     questions += ctx.linked
     if any("email" in issue for issue in ctx.data_issues):
         questions.append("The email address looks invalid or tampered with. Confirm contact details?")
+    return CodeParts(
+        analysis=analysis,
+        text_reasons=text_reasons,
+        rule_reasons=rule_review_reasons(ctx.rule_results),
+        data_reasons=[f"data issue: {issue}" for issue in ctx.data_issues],
+        questions=questions,
+    )
 
-    summary = build_summary(ctx, analysis.tags, len(rule_reasons) + len(data_reasons) + len(text_reasons))
-    if ctx.supersedes:
-        summary += f" Replaces earlier submission{'s' if len(ctx.supersedes) > 1 else ''} {_join(ctx.supersedes)}."
 
+def _supersedes_note(ctx: DraftContext) -> str:
+    if not ctx.supersedes:
+        return ""
+    return f" Replaces earlier submission{'s' if len(ctx.supersedes) > 1 else ''} {_join(ctx.supersedes)}."
+
+
+def offline_draft(ctx: DraftContext, drafted_by: str = "offline") -> dict:
+    """A complete draft made without any model or network access."""
+    parts = code_parts(ctx)
+    review_reasons = _dedupe(parts.text_reasons + parts.rule_reasons + parts.data_reasons)
+    summary = build_summary(ctx, parts.analysis.tags, len(review_reasons)) + _supersedes_note(ctx)
     return {
         "application_id": ctx.application_id,
-        "tags": analysis.tags,
+        "tags": parts.analysis.tags,
         "summary": summary,
-        "suggested_areas": build_suggested_areas(ctx, analysis.tags),
-        "evidence": analysis.evidence,
-        "questions_for_staff": _dedupe(questions),
+        "suggested_areas": build_suggested_areas(ctx, parts.analysis.tags),
+        "evidence": parts.analysis.evidence,
+        "questions_for_staff": _dedupe(parts.questions),
         "needs_review": bool(review_reasons),
         "review_reasons": review_reasons,
-        "drafted_by": "offline",
+        "drafted_by": drafted_by,
         "model": "",
     }
 
 
-def draft_all(contexts: list[DraftContext], offline: bool = True) -> list[dict]:
-    """Draft every context. Language-model drafting is added in Phase 6."""
-    return [offline_draft(ctx) for ctx in contexts]
+def model_messages(ctx: DraftContext) -> list[dict[str, str]]:
+    """What is sent to the model for this application (see prompt.py)."""
+    from brasswork.drafting.prompt import build_messages
+
+    requested = [
+        {"area_id": area.area_id if area else rid,
+         "name": area.name if area else "unknown area",
+         "open": bool(area and area.is_open)}
+        for rid, area in ctx.requested
+    ]
+    outcomes = [{"area_id": r.area_id, "check": r.check, "result": r.result} for r in ctx.rule_results]
+    return build_messages(ctx.experience, ctx.project_idea, requested, outcomes)
+
+
+def llm_draft(ctx: DraftContext, client, model_name: str) -> tuple[dict, list[str]]:
+    """A draft whose language parts come from the model, behind the guardrails.
+
+    Returns (draft, guardrail notes). Raises LLMError / ModelOutputError on failure.
+    """
+    from brasswork.drafting.guardrails import clean_model_output, parse_json_object
+
+    answer = client.complete(model_messages(ctx))
+    cleaned = clean_model_output(parse_json_object(answer), ctx.experience, ctx.project_idea)
+
+    parts = code_parts(ctx)
+    if is_unusable(ctx.experience) and is_unusable(ctx.project_idea):
+        # Nothing readable to describe: don't let the model invent tags or a story.
+        cleaned.tags, cleaned.summary, cleaned.evidence = [], "", []
+        cleaned.notes.append("model tags and summary discarded: no readable applicant text")
+    model_reasons = cleaned.review_reasons if cleaned.needs_review else []
+    review_reasons = _dedupe(parts.text_reasons + parts.rule_reasons + parts.data_reasons + model_reasons)
+    summary = cleaned.summary or build_summary(ctx, cleaned.tags, len(review_reasons))
+    draft = {
+        "application_id": ctx.application_id,
+        "tags": cleaned.tags,
+        "summary": summary + _supersedes_note(ctx),
+        "suggested_areas": build_suggested_areas(ctx, cleaned.tags),
+        "evidence": cleaned.evidence,
+        "questions_for_staff": _dedupe(parts.questions + cleaned.questions),
+        "needs_review": bool(review_reasons),
+        "review_reasons": review_reasons,
+        "drafted_by": "llm",
+        "model": model_name,
+    }
+    return draft, cleaned.notes
+
+
+@dataclass
+class DraftOutcome:
+    draft: dict
+    seconds: float
+    error: str = ""  # why the model was not used (fallback), if it wasn't
+    notes: list[str] = field(default_factory=list)  # guardrail changes
+
+
+MAX_CONSECUTIVE_FAILURES = 5
+
+
+def draft_all(
+    contexts: list[DraftContext],
+    offline: bool = True,
+    client=None,
+    model_name: str = "",
+    progress=None,
+) -> list[DraftOutcome]:
+    """Draft every context, offline or with the model.
+
+    With a model, any failure for one application falls back to the offline
+    draft for that application (drafted_by "offline_fallback"). After
+    MAX_CONSECUTIVE_FAILURES failures in a row the model is not called again in
+    this run, so an unreachable endpoint cannot stall it.
+    """
+    import time
+
+    outcomes: list[DraftOutcome] = []
+    failures_in_a_row = 0
+    for index, ctx in enumerate(contexts, start=1):
+        started = time.perf_counter()
+        if offline or client is None:
+            outcome = DraftOutcome(offline_draft(ctx), 0.0)
+        elif failures_in_a_row >= MAX_CONSECUTIVE_FAILURES:
+            outcome = DraftOutcome(offline_draft(ctx, "offline_fallback"), 0.0,
+                                   error="model skipped after repeated failures")
+        else:
+            try:
+                draft, notes = llm_draft(ctx, client, model_name)
+                outcome = DraftOutcome(draft, 0.0, notes=notes)
+                failures_in_a_row = 0
+            except Exception as exc:  # noqa: BLE001 - any failure: fall back, never stop the run
+                failures_in_a_row += 1
+                outcome = DraftOutcome(offline_draft(ctx, "offline_fallback"), 0.0,
+                                       error=f"{type(exc).__name__}: {exc}"[:300])
+        outcome.seconds = time.perf_counter() - started
+        outcomes.append(outcome)
+        if progress:
+            progress(index, len(contexts), outcome)
+    return outcomes

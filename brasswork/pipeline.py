@@ -14,7 +14,7 @@ from brasswork import config
 from brasswork.areas import AreasConfig, AreasError, load_areas
 from brasswork.dedupe import dedupe, note_readable_copies, shared_contacts
 from brasswork.drafting.drafter import context_for, draft_all
-from brasswork.io_utils import write_csv, write_jsonl
+from brasswork.io_utils import write_csv, write_json, write_jsonl
 from brasswork.loader import LoadResult, load_applications
 from brasswork.rules import check_all, summarize
 
@@ -31,6 +31,7 @@ class PipelineSummary:
     current: int = 0
     rule_counts: dict[str, int] = field(default_factory=dict)
     drafted: int = 0
+    fallbacks: int = 0
     needs_review: int = 0
     warnings: list[str] = field(default_factory=list)
     files_written: list[Path] = field(default_factory=list)
@@ -41,8 +42,15 @@ def run_pipeline(
     output_dir: Path,
     offline: bool = False,
     as_of: date | None = None,
+    client=None,
+    model_name: str = "",
+    progress=None,
 ) -> PipelineSummary:
-    """Run every stage. Raises InputError only for problems with the input folder."""
+    """Run every stage. Raises InputError only for problems with the input folder.
+
+    Without `offline`, `client` (a ChatClient) drafts with the model; with
+    `offline` no model code is used and no network call is made.
+    """
     applications_path = input_dir / config.APPLICATIONS_FILE
     if not applications_path.is_file():
         raise InputError(f"{config.APPLICATIONS_FILE} not found in {input_dir}")
@@ -70,7 +78,10 @@ def run_pipeline(
         context_for(app, results_by_app.get(app.application_id, []), areas, linked.get(app.application_id))
         for app in deduped.current
     ]
-    drafts = draft_all(contexts, offline=True)  # language-model drafting arrives in Phase 6
+    use_model = not offline and client is not None
+    outcomes = draft_all(contexts, offline=not use_model, client=client, model_name=model_name,
+                         progress=progress)
+    drafts = [outcome.draft for outcome in outcomes]
     rejections = note_readable_copies(loaded.rejections, loaded.applications) + deduped.duplicates
     rejections.sort(key=lambda r: r.line_number)
 
@@ -84,8 +95,7 @@ def run_pipeline(
         needs_review=sum(1 for d in drafts if d["needs_review"]),
         warnings=list(areas.warnings),
     )
-    if not offline:
-        summary.warnings.append("language-model drafting is not available yet; drafted offline")
+    summary.fallbacks = sum(1 for d in drafts if d["drafted_by"] == "offline_fallback")
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -118,4 +128,41 @@ def run_pipeline(
     ))
     summary.files_written.append(current_path)
 
+    log_path = output_dir / config.RUN_LOG_FILE
+    write_json(log_path, build_run_log(outcomes, use_model, model_name, client))
+    summary.files_written.append(log_path)
+
     return summary
+
+
+def build_run_log(outcomes, use_model: bool, model_name: str, client) -> dict:
+    """Counts, fallbacks and timings for this run. No applicant data, no API key."""
+    import statistics
+
+    model_times = [o.seconds for o in outcomes if o.draft["drafted_by"] == "llm"]
+    by_source: dict[str, int] = {}
+    for outcome in outcomes:
+        source = outcome.draft["drafted_by"]
+        by_source[source] = by_source.get(source, 0) + 1
+    notes: dict[str, int] = {}
+    for outcome in outcomes:
+        for note in outcome.notes:
+            notes[note] = notes.get(note, 0) + 1
+    return {
+        "mode": "llm" if use_model else "offline",
+        "model": model_name if use_model else "",
+        "base_url": client.settings.base_url if use_model else "",
+        "drafts": len(outcomes),
+        "drafted_by": by_source,
+        "fallbacks": [
+            {"application_id": o.draft["application_id"], "error": o.error}
+            for o in outcomes if o.error
+        ],
+        "guardrail_changes": notes,
+        "seconds_per_model_draft": {
+            "count": len(model_times),
+            "mean": round(statistics.mean(model_times), 3) if model_times else None,
+            "median": round(statistics.median(model_times), 3) if model_times else None,
+            "max": round(max(model_times), 3) if model_times else None,
+        },
+    }

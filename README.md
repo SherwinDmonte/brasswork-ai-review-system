@@ -60,7 +60,8 @@ reviewer, and gives staff a local web app where **they** make the decision.
 ```bash
 git clone https://github.com/SherwinDmonte/brasswork-ai-review-system.git
 cd brasswork-ai-review-system
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\Activate.ps1
+python -m venv .venv
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 
 python -m webapp --output output                       # review the committed model run

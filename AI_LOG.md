@@ -8,7 +8,7 @@ one started; nothing was merged without my review.
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Anthropic), in VS Code | Reading the brief and data dictionary, profiling the data, drafting `tasks.md`, writing code and tests phase by phase, running the tests, git/PR workflow. Every phase was reviewed and approved by me before the next one started. |
+| Claude Code (Anthropic), in VS Code | Reading the brief and data dictionary, profiling the data, drafting the project plan, writing code and tests phase by phase, running the tests, git/PR workflow. Every phase was reviewed and approved by me before the next one started. |
 | Language models *inside the product* (not used to write code) | Drafting reviewer notes: `qwen/qwen3.8-27b` on Groq for the committed `output/`; `gemini-2.5-flash` and `gemini-3.5-flash` (Google AI Studio free tier) and `qwen2.5:3b-instruct` / `qwen3:1.7b` through Ollama for evaluation and testing. Their measured quality is in `output/eval.md`. |
 
 ## Places where the AI was wrong, or where its output was changed
@@ -16,7 +16,7 @@ one started; nothing was merged without my review.
 ### 1. Missed that the broken JSON line is a copy of a valid line (Phase 0 → found in Phase 4)
 - **What happened:** the initial data profiling reported line 156 (`APP-40318`) simply as "malformed JSON". The profiling script skipped lines it couldn't parse before counting duplicate IDs, so it never saw that line 132 has the same `application_id`.
 - **How it was noticed:** in Phase 4 an end-to-end test asserted that no rejected ID appears in `rule_checks.csv`; it failed for `APP-40318`. A character diff then showed line 156 is line 132 cut off after 350 of 701 characters.
-- **What changed:** the rejection stays, but its reason now says the readable line 132 is kept, so `rejected.csv` doesn't suggest an application was lost. The data notes in `tasks.md` were corrected.
+- **What changed:** the rejection stays, but its reason now says the readable line 132 is kept, so `rejected.csv` doesn't suggest an application was lost. The data notes in the project plan were corrected.
 
 ### 2. Same area requested twice in different case produced duplicate rows (Phase 4)
 - **What happened:** area IDs are matched case-insensitively (`wood` → `WOOD`), but the first version de-duplicated requested areas by their raw text, so `["wood", "WOOD"]` would have produced the Woodshop's four rule rows twice.
@@ -30,7 +30,7 @@ one started; nothing was merged without my review.
 
 ### 4. Review reason for an unreadable timestamp landed on the wrong application (Phase 3)
 - **What happened:** the plan said an unreadable `submitted_at` should be treated as the oldest submission *and* get a review reason. The implementation recorded the reason only on the broken submission itself — which, being treated as oldest, is the one superseded and never shown to a reviewer.
-- **How it was noticed:** I spotted the gap when checking the Phase 3 code against `tasks.md`.
+- **How it was noticed:** I spotted the gap when checking the Phase 3 code against the project plan.
 - **What changed:** the person's *current* application now gets a data issue naming the submission that made the order uncertain (PR #4).
 
 ### 5. Guardrails that were too strict and too loose for a real model (Phase 6)
@@ -120,3 +120,22 @@ one started; nothing was merged without my review.
 - **What changed:** the bars are block elements, responsive columns use `minmax(0, 1fr)`, the cards
   have spacing, and a fallback makes sure no animated content can stay hidden if the browser's
   animation hooks don't run.
+
+### 12. The AI's plan for the quota problem was to wait or send one application at a time; batching was my idea (Phase 9)
+- **What happened:** the free-tier daily request limits ran out before a full model run could
+  finish (205 applications needed 205 requests). The AI's suggestions were to wait for the quota
+  to reset, run a small local model, or switch provider and still send one application per
+  request. When I asked it to send 10 applications per request instead, it argued against it: one
+  applicant's text (for example a prompt injection) could then influence the drafts of the others
+  in the same request. It treated that risk as a reason not to batch, instead of designing around it.
+- **How it was noticed:** the numbers didn't work. One request per application could not fit the
+  daily limits in the time left before the deadline, and each provider switch ran into another
+  limit. I insisted on batching and asked to see how it would be made safe before any code was
+  written.
+- **What changed:** the AI built batching around the risk it had raised: `--batch-size N`;
+  applications whose text the code flags (instructions, markup, other languages, sensitive topics)
+  are always sent alone; batched answers are matched back by short refs, not IDs; every answer is
+  checked against that applicant's own text; missing or failed items are retried alone. The final
+  run needed 53 requests instead of 205 (38 batches of five plus 15 alone), all 205 drafts came
+  from the model, and the evaluation of the same setup (97.7% tag F1, every flagged case caught)
+  showed no loss in quality.

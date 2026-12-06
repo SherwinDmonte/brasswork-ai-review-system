@@ -36,3 +36,6 @@ my_output/
 output_local/
 output_offline/
 eval_check/
+
+# Local project plan (not part of the deliverable)
+tasks.md

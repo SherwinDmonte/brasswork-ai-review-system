@@ -13,7 +13,7 @@ Final version: pipeline with model and offline drafting, review web app, evaluat
 ### Added
 - `DESIGN.md`: how the system works, what is sent to the model and why, what is left to a person,
   and what it does not handle.
-- `AI_LOG.md` finalised: AI tools used (development and inside the product) and 11 places where
+- `AI_LOG.md` finalised: AI tools used (development and inside the product) and 12 places where
   the AI was wrong or its output changed, with how each was noticed.
 - Review app landing page at `/`: progress ring, summary counts that link to filtered lists, the
   reviewer's queue, requests per work area, how the system works and which model drafted.
@@ -103,7 +103,6 @@ The pipeline works end to end in offline mode.
 - `current_applications.jsonl` (extra output) for the review app.
 - Tests: no network access in offline mode, deterministic output, and a second dataset in the same
   format with different areas, time zone and reference date.
-- Project plan in `tasks.md`.
 - Repository scaffolding: package skeleton (`brasswork/`, `webapp/`, `scripts/`, `tests/`),
   `requirements.txt`, `requirements-dev.txt`, `.gitignore`, `.gitattributes`, `.env.example`.
 - Provided `data/` folder, committed unmodified, with a checksum test that fails if any file changes.

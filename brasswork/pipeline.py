@@ -1,6 +1,6 @@
 """Runs the pipeline stages in order and writes the output files.
 
-Stages (see tasks.md):  load + validate -> dedupe -> rule checks -> drafting.
+Stages:  load + validate -> dedupe -> rule checks -> drafting.
 Only the stages built so far are wired in.
 """
 

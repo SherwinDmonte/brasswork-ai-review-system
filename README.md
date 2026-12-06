@@ -15,15 +15,14 @@ reviewer, and gives staff a local web app where **they** make the decision.
 ![Offline](https://img.shields.io/badge/offline_mode-no_key_needed-2ea44f)
 ![LLM](https://img.shields.io/badge/LLM-any_OpenAI--compatible_API-8b5cf6)
 
-[**Quick start**](#-quick-start) · [**Architecture**](#-architecture) · [**Screenshots**](#-screenshots) ·
+[**▶ Demo video**](https://drive.google.com/file/d/1nV5qaEwtinGbKQ-YeSFEbeu7JcijYtM7/view?usp=sharing) · [**Quick start**](#-quick-start) · [**Architecture**](#-architecture) · [**Screenshots**](#-screenshots) ·
 [**Web app**](#-review-applications-in-the-web-app) · [**Model used**](#-model-used) · [**Evaluation**](#-evaluate-the-drafting-step) · [**Design**](DESIGN.md)
 
 </div>
 
 ---
 
-<!-- Demo recording: replace the line below with the real link when it is ready. -->
-> 🎥 **Demo recording:** _coming soon_
+> 🎥 **Demo recording (under 3 minutes):** [watch the review app in use](https://drive.google.com/file/d/1nV5qaEwtinGbKQ-YeSFEbeu7JcijYtM7/view?usp=sharing)
 
 <img src="docs/screenshots/landing.png" alt="Overview page of the review app: progress ring, summary cards, queue and requests per work area" width="100%">
 
